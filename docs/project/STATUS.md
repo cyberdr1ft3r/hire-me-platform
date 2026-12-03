@@ -1,10 +1,15 @@
 # Project Status
 
-Last updated: 2026-11-24
+Last updated: 2026-12-03
 Status owner: repository maintainer
 
 ## HIRE ME v1.0-dev integration (PR #285)
 
+- The 2026-12-03 visual refinement makes interview actions fit narrow mission panes, puts client
+  requests beside their details on wide screens, and clarifies Candidate Portal navigation and
+  verified email. The review uses real Chrome, synthetic PostgreSQL data, and local mail outboxes.
+- Before refinement, the draft PR head matched the audited snapshot `4ec79d2`; all six jobs passed
+  in [its CI run](https://github.com/cyberdr1ft3r/hire-me-platform/actions/runs/45496059996).
 - Branch `integration/hireme-dev-v1` preserves the verified #281 Administration stack (#274–#281),
   integrates PR #284 public application UX, PR #265 invoice consolidation (superseding #253, #262, #263),
   and PR #282 portal documentation. Exact-head CI passed all six jobs on head `aff3ca7` in run

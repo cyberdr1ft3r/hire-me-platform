@@ -104,21 +104,25 @@ export function CandidateWorkspaceNavigation({
   }
   return (
     <>
-      <nav className="candidate-workspace__nav" aria-label={copy.navigation}>
-        {(['profile', 'documents', 'applications'] as const).map((item) => (
-          <a
-            key={item}
-            href={'/candidate/' + item}
-            aria-current={page === item ? 'page' : undefined}
-          >
-            {copy[item]}
-          </a>
-        ))}
-        <a href="/opportunities">{copy.jobs}</a>
-        <Button size="compact" variant="secondary" disabled={busy} onClick={() => void logout()}>
-          {copy.signOut}
-        </Button>
-      </nav>
+      <div className="candidate-workspace__navigation">
+        <nav className="candidate-workspace__pages" aria-label={copy.navigation}>
+          {(['profile', 'documents', 'applications'] as const).map((item) => (
+            <a
+              key={item}
+              href={'/candidate/' + item}
+              aria-current={page === item ? 'page' : undefined}
+            >
+              {copy[item]}
+            </a>
+          ))}
+        </nav>
+        <div className="candidate-workspace__utilities">
+          <a href="/opportunities">{copy.jobs}</a>
+          <Button variant="quiet" disabled={busy} onClick={() => void logout()}>
+            {copy.signOut}
+          </Button>
+        </div>
+      </div>
       {failed ? <p role="alert">{copy.error}</p> : null}
     </>
   );

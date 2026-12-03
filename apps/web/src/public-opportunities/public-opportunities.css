@@ -642,6 +642,11 @@
   resize: vertical;
 }
 
+.public-form input.ui-field__control[readonly] {
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+}
+
 .public-file {
   display: grid;
   gap: var(--space-control);

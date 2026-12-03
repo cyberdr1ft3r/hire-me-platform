@@ -1,12 +1,51 @@
+.candidate-workspace__navigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  border-block-end: var(--border-width) solid var(--color-border);
+  margin-block-end: var(--space-5);
+}
+
+.candidate-workspace__pages,
+.candidate-workspace__utilities {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.candidate-workspace__navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--hit-target-min);
+  min-inline-size: var(--hit-target-min);
+  font-size: var(--font-size-3);
+}
+
+.candidate-workspace__pages a {
+  padding-inline: var(--space-2);
+  border-block-end: var(--space-0-5) solid transparent;
+  text-decoration: none;
+}
+
+.candidate-workspace__pages a:hover {
+  text-decoration: underline;
+}
+
+.candidate-workspace__pages [aria-current='page'] {
+  border-block-end-color: var(--color-brand);
+  color: var(--color-brand);
+  font-weight: var(--font-weight-semibold);
+}
+
 .candidate-workspace__nav {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.85rem;
   margin-block-end: 1rem;
-}
-.candidate-workspace__nav [aria-current='page'] {
-  font-weight: 700;
 }
 .candidate-workspace__form,
 .candidate-workspace__receipt {

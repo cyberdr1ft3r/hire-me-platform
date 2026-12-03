@@ -1,6 +1,6 @@
 # Current Agent Handoff
 
-Last updated: 2026-11-24
+Last updated: 2026-12-03
 
 ## HIRE ME v1.0-dev consolidation (PR #285)
 
@@ -15,7 +15,9 @@ Invoice issuance remains disabled. Production portal rollout remains subject to 
 
 ## Next concrete action
 
-1. Require green exact-head CI on the integrated head and maintainer review of draft PR #285.
+1. Review the interview, Client Portal, and Candidate Portal changes against the submitted
+   EN/FR screenshot gallery. Review the outstanding browser coverage in the refinement register.
+   Require green exact-head CI on the integrated head and maintainer review of draft PR #285.
 2. Exercise live Google sign-in and email delivery with approved test credentials in an isolated
    environment using the [Candidate Portal runbook](../runbooks/candidate-portal-development.md) and [Client Portal runbook](../runbooks/client-portal-development.md).
 3. Record accounting decisions on invoice date presentation and optional standalone buyer addresses

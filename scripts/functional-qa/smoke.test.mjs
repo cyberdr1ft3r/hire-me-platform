@@ -1459,6 +1459,27 @@ test('recruitment-lifecycle: interview, evaluation, offer and closure persist', 
     const { interview } = await submit(button(schedule, 'Schedule interview'), interviews, 201);
     const interviewPath = `${interviews}/${interview.id}`;
     const interviewRow = page.getByRole('row').filter({ hasText: 'HR interview' });
+    const archive = interviewRow.getByRole('button', { name: /^Archive/ });
+    await archive.waitFor();
+    const interviewRegion = archive.locator('xpath=ancestor::*[@role="region"][1]');
+    for (const viewport of [
+      { width: 1440, height: 900 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(viewport);
+      assert.equal(
+        await interviewRegion.evaluate((region) => region.scrollWidth <= region.clientWidth + 1),
+        true,
+        `Interview actions fit at ${viewport.width}px`,
+      );
+      const target = await archive.boundingBox();
+      const frame = await interviewRegion.boundingBox();
+      assert.ok(
+        target && frame && target.x >= frame.x && target.x + target.width <= frame.x + frame.width,
+      );
+      if (viewport.width === 390) assert.ok(target.height >= 44);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await submit(
       interviewRow.getByRole('button', { name: /^Mark completed/ }),
       `${interviewPath}/complete`,

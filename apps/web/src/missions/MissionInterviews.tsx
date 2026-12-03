@@ -84,7 +84,10 @@ export function MissionInterviews({
   const canOpenDetails = access.canViewEvaluations || (editable && access.canRescheduleInterviews);
 
   return (
-    <section aria-labelledby="mission-interviews-title" className="mission-subsection">
+    <section
+      aria-labelledby="mission-interviews-title"
+      className="mission-subsection mission-interviews"
+    >
       <h4 className="mission-subtitle" id="mission-interviews-title">
         {title}
       </h4>
@@ -95,35 +98,53 @@ export function MissionInterviews({
           ) : (
             <>
               <ScrollTable label={title}>
-                <table className="mission-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('missions.interviews.columns.type')}</th>
-                      <th scope="col">{t('missions.interviews.columns.schedule')}</th>
-                      <th scope="col">{t('missions.interviews.columns.organizer')}</th>
-                      <th scope="col">{t('missions.interviews.columns.status')}</th>
-                      <th scope="col">{t('missions.interviews.columns.actions')}</th>
+                <table className="mission-table mission-interviews-table" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">
+                        {t('missions.interviews.columns.type')}
+                      </th>
+                      <th role="columnheader" scope="col">
+                        {t('missions.interviews.columns.schedule')}
+                      </th>
+                      <th role="columnheader" scope="col">
+                        {t('missions.interviews.columns.organizer')}
+                      </th>
+                      <th role="columnheader" scope="col">
+                        {t('missions.interviews.columns.status')}
+                      </th>
+                      <th role="columnheader" scope="col">
+                        {t('missions.interviews.columns.actions')}
+                      </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {list.items.map((interview) => {
                       const expanded = interview.id === model.activeInterviewId;
                       return (
-                        <tr data-selected={expanded} key={interview.id}>
-                          <th scope="row">{t(interviewTypeLabelKey(interview.type))}</th>
-                          <td className="u-tabular">
+                        <tr data-selected={expanded} key={interview.id} role="row">
+                          <th role="rowheader" scope="row">
+                            {t(interviewTypeLabelKey(interview.type))}
+                          </th>
+                          <td
+                            className="u-tabular"
+                            data-label={t('missions.interviews.columns.schedule')}
+                            role="cell"
+                          >
                             {t('missions.interviews.scheduleValue', {
                               start: formatDateTime(interview.scheduledStartAt),
                               timezone: interview.timezone,
                             })}
                           </td>
-                          <td>{interview.organizerDisplayName}</td>
-                          <td>
+                          <td data-label={t('missions.interviews.columns.organizer')} role="cell">
+                            {interview.organizerDisplayName}
+                          </td>
+                          <td data-label={t('missions.interviews.columns.status')} role="cell">
                             <StatusBadge tone={interviewStatusTone(interview.status)}>
                               {t(interviewStatusLabelKey(interview.status))}
                             </StatusBadge>
                           </td>
-                          <td>
+                          <td className="mission-interviews-table__actions" role="cell">
                             <InterviewActions
                               access={access}
                               canOpenDetails={canOpenDetails}
@@ -215,7 +236,7 @@ function InterviewActions({
   );
 
   return (
-    <div className="mission-actions mission-actions--row">
+    <div className="mission-actions">
       {canOpenDetails ? (
         <Button
           aria-expanded={expanded}
