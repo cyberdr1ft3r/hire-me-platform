@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import { REPORTING_VIEW_REQUIRED_PERMISSIONS, type AuthenticatedUser } from '@hire-me/contracts';
+import type { AuthenticatedUser } from '@hire-me/contracts';
 
 import { useI18n, LegacyEnglishContent, type PlainMessageKey } from '../i18n/index.js';
 import {
@@ -27,7 +27,6 @@ import { encodeConsoleHistoryState } from './console-state.js';
 import { AppShell } from '../ui/shell/AppShell.js';
 import { PageShell, PageState } from '../ui/PageSystem.js';
 import { ExecutiveDashboard } from '../ui/shell/ExecutiveDashboard.js';
-import { InternalHome } from '../ui/shell/InternalHome.js';
 import { formatUnreadBadge } from '../messages/index.js';
 import { RouteModuleBoundary } from '../navigation/RouteModuleBoundary.js';
 import {
@@ -484,17 +483,14 @@ export function AuthenticatedWorkspace({
         );
         break;
       default:
-        routeContent = REPORTING_VIEW_REQUIRED_PERMISSIONS.every((permission) =>
-          permissions.includes(permission),
-        ) ? (
+        routeContent = (
           <ExecutiveDashboard
             key={JSON.stringify([...permissions].sort())}
             accessToken={accessToken}
+            displayName={user.displayName}
             permissions={permissions}
             onNavigate={navigateToPath}
           />
-        ) : (
-          <InternalHome user={user} />
         );
     }
   }

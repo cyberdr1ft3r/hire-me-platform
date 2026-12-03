@@ -1,8 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { REPORTING_VIEW_REQUIRED_PERMISSIONS } from '@hire-me/contracts';
 
 import { getReportingDrilldown, getReportingSummary, listAgenda, listTasks } from '../../api.js';
 import { useI18n } from '../../i18n/index.js';
-import { canAccessInternalRoute } from '../../navigation/internal-navigation.js';
+import {
+  canAccessInternalRoute,
+  visibleInternalNavigation,
+} from '../../navigation/internal-navigation.js';
 import { missionDeepLink } from '../../navigation/record-deep-links.js';
 import { isPipelineState, pipelineStateLabelKey } from '../../reporting/reporting-labels.js';
 import { Button } from '../Button.js';
@@ -15,6 +19,7 @@ type Resource<T> =
 
 interface DashboardProps {
   accessToken: string;
+  displayName: string;
   permissions: readonly string[];
   onNavigate: (path: string) => void;
 }
@@ -99,7 +104,12 @@ function DashboardWidget<T>({
   );
 }
 
-export function ExecutiveDashboard({ accessToken, permissions, onNavigate }: DashboardProps) {
+export function ExecutiveDashboard({
+  accessToken,
+  displayName,
+  permissions,
+  onNavigate,
+}: DashboardProps) {
   const { t, formatDate, formatNumber } = useI18n();
   const date = (value: string) => formatDate(value, { dateStyle: 'medium' });
   const link = (path: string, label: string) => (
@@ -123,76 +133,30 @@ export function ExecutiveDashboard({ accessToken, permissions, onNavigate }: Das
   );
   const stage = (key: string) => (isPipelineState(key) ? t(pipelineStateLabelKey(key)) : key);
   const canOpenMissions = canAccessInternalRoute('missions', permissions);
+  const canReport = REPORTING_VIEW_REQUIRED_PERMISSIONS.every((permission) =>
+    permissions.includes(permission),
+  );
+  const canSeeTasks = canAccessInternalRoute('tasks', permissions);
+  const canSeeInterviews =
+    permissions.includes('interviews:view') && canAccessInternalRoute('agenda', permissions);
+  const shortcuts = visibleInternalNavigation(permissions)
+    .flatMap(({ items }) => items)
+    .filter(
+      ({ route }) =>
+        route !== 'home' &&
+        !(route === 'agenda' && canSeeInterviews) &&
+        !(route === 'tasks' && canSeeTasks) &&
+        !(route === 'reporting' && canReport),
+    );
   return (
     <PageShell className="executive-dashboard">
       <PageHeader
-        title={t('executiveDashboard.title')}
-        description={t('executiveDashboard.description')}
+        title={t(canReport ? 'executiveDashboard.title' : 'executiveDashboard.staffTitle')}
+        description={t('executiveDashboard.welcome', { name: displayName })}
       />
       <div className="executive-dashboard__grid">
-        <DashboardWidget
-          token={accessToken}
-          load={loadSummary}
-          title={t('executiveDashboard.pulse')}
-        >
-          {(summary) => (
-            <>
-              <p>
-                {t(
-                  summary.scope.kind === 'assigned'
-                    ? 'executiveDashboard.assigned'
-                    : 'executiveDashboard.broad',
-                )}
-              </p>
-              <dl className="executive-dashboard__metrics">
-                {metric(t('executiveDashboard.active'), summary.missions.open)}
-                {metric(t('executiveDashboard.totalProcesses'), summary.pipeline.totalProcesses)}
-                {metric(t('executiveDashboard.placements'), summary.placements.confirmed)}
-              </dl>
-              <h3>{t('executiveDashboard.progress')}</h3>
-              <dl className="executive-dashboard__metrics">
-                {metric(t('executiveDashboard.presented'), summary.pipeline.presentedToClient)}
-                {metric(t('executiveDashboard.completed'), summary.interviews.completed)}
-              </dl>
-              <h3>{t('executiveDashboard.pipeline')}</h3>
-              {summary.pipeline.byState.length ? (
-                <dl className="executive-dashboard__metrics">
-                  {summary.pipeline.byState.map((entry) => metric(stage(entry.key), entry.count))}
-                </dl>
-              ) : (
-                empty
-              )}
-              <h3>{t('executiveDashboard.bottlenecks')}</h3>
-              <dl className="executive-dashboard__metrics">
-                {metric(t('executiveDashboard.overdueMissions'), summary.aging.overdueMissions)}
-                {metric(t('executiveDashboard.stale'), summary.aging.stalePipelineProcesses)}
-              </dl>
-              <h3>{t('executiveDashboard.deadlines')}</h3>
-              <p>{t('executiveDashboard.deadlineHint')}</p>
-              {summary.upcomingDeadlines?.length ? (
-                <ul className="executive-dashboard__list">
-                  {summary.upcomingDeadlines.map((item) => (
-                    <li key={item.missionId}>
-                      {canOpenMissions
-                        ? link(missionDeepLink(item.missionId), item.missionTitle)
-                        : item.missionTitle}
-                      <time dateTime={item.deadline}>{date(item.deadline)}</time>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                empty
-              )}
-              {canAccessInternalRoute('reporting', permissions)
-                ? link('/reporting', t('executiveDashboard.report'))
-                : null}
-            </>
-          )}
-        </DashboardWidget>
-
-        <div className="executive-dashboard__secondary">
-          {permissions.includes('interviews:view') &&
-          canAccessInternalRoute('agenda', permissions) ? (
+        <div className="executive-dashboard__column">
+          {canSeeInterviews ? (
             <DashboardWidget
               token={accessToken}
               load={loadInterviews}
@@ -228,7 +192,7 @@ export function ExecutiveDashboard({ accessToken, permissions, onNavigate }: Das
               )}
             </DashboardWidget>
           ) : null}
-          {canAccessInternalRoute('tasks', permissions) ? (
+          {canSeeTasks ? (
             <DashboardWidget
               token={accessToken}
               load={loadTasks}
@@ -265,56 +229,134 @@ export function ExecutiveDashboard({ accessToken, permissions, onNavigate }: Das
               )}
             </DashboardWidget>
           ) : null}
-          <DashboardWidget
-            token={accessToken}
-            load={loadActivity}
-            title={t('executiveDashboard.activity')}
-          >
-            {(rows) => {
-              const entries = rows.map((row) => ({
-                row,
-                label: t('executiveDashboard.processLabel', {
-                  mission: row.missionTitle,
-                  stage: stage(row.pipelineState),
-                }),
-              }));
-              return (
+          {shortcuts.length > 0 ? (
+            <section className="executive-dashboard__widget" aria-labelledby="dashboard-shortcuts">
+              <h2 id="dashboard-shortcuts">{t('executiveDashboard.shortcuts')}</h2>
+              <ul className="executive-dashboard__shortcuts">
+                {shortcuts.map(({ path, labelKey }) => (
+                  <li key={path}>{link(path, t(labelKey))}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        </div>
+        {canReport ? (
+          <div className="executive-dashboard__column">
+            <DashboardWidget
+              token={accessToken}
+              load={loadSummary}
+              title={t('executiveDashboard.pulse')}
+            >
+              {(summary) => (
                 <>
-                  <p>{t('executiveDashboard.newProcesses')}</p>
-                  {entries.length ? (
+                  <p>
+                    {t(
+                      summary.scope.kind === 'assigned'
+                        ? 'executiveDashboard.assigned'
+                        : 'executiveDashboard.broad',
+                    )}
+                  </p>
+                  <dl className="executive-dashboard__metrics">
+                    {metric(t('executiveDashboard.active'), summary.missions.open)}
+                    {metric(
+                      t('executiveDashboard.totalProcesses'),
+                      summary.pipeline.totalProcesses,
+                    )}
+                    {metric(t('executiveDashboard.placements'), summary.placements.confirmed)}
+                  </dl>
+                  <h3>{t('executiveDashboard.progress')}</h3>
+                  <dl className="executive-dashboard__metrics">
+                    {metric(t('executiveDashboard.presented'), summary.pipeline.presentedToClient)}
+                    {metric(t('executiveDashboard.completed'), summary.interviews.completed)}
+                  </dl>
+                  <h3>{t('executiveDashboard.pipeline')}</h3>
+                  {summary.pipeline.byState.length ? (
+                    <dl className="executive-dashboard__metrics">
+                      {summary.pipeline.byState.map((entry) =>
+                        metric(stage(entry.key), entry.count),
+                      )}
+                    </dl>
+                  ) : (
+                    empty
+                  )}
+                  <h3>{t('executiveDashboard.bottlenecks')}</h3>
+                  <dl className="executive-dashboard__metrics">
+                    {metric(t('executiveDashboard.overdueMissions'), summary.aging.overdueMissions)}
+                    {metric(t('executiveDashboard.stale'), summary.aging.stalePipelineProcesses)}
+                  </dl>
+                  <h3>{t('executiveDashboard.deadlines')}</h3>
+                  <p>{t('executiveDashboard.deadlineHint')}</p>
+                  {summary.upcomingDeadlines?.length ? (
                     <ul className="executive-dashboard__list">
-                      {entries.map((entry) => {
-                        const { row, label } = entry;
-                        const matches = entries.filter((other) => other.label === label);
-                        const displayLabel =
-                          matches.length > 1
-                            ? t('executiveDashboard.numberedProcess', {
-                                label,
-                                position: formatNumber(matches.indexOf(entry) + 1),
-                                total: formatNumber(matches.length),
-                              })
-                            : label;
-                        return (
-                          <li key={row.processId}>
-                            {canOpenMissions
-                              ? link(
-                                  `${missionDeepLink(row.missionId)}&process=${row.processId}`,
-                                  displayLabel,
-                                )
-                              : displayLabel}
-                            <time dateTime={row.createdAt}>{date(row.createdAt)}</time>
-                          </li>
-                        );
-                      })}
+                      {summary.upcomingDeadlines.map((item) => (
+                        <li key={item.missionId}>
+                          {canOpenMissions
+                            ? link(missionDeepLink(item.missionId), item.missionTitle)
+                            : item.missionTitle}
+                          <time dateTime={item.deadline}>{date(item.deadline)}</time>
+                        </li>
+                      ))}
                     </ul>
                   ) : (
                     empty
                   )}
+                  {canAccessInternalRoute('reporting', permissions)
+                    ? link('/reporting', t('executiveDashboard.report'))
+                    : null}
                 </>
-              );
-            }}
-          </DashboardWidget>
-        </div>
+              )}
+            </DashboardWidget>
+            <DashboardWidget
+              token={accessToken}
+              load={loadActivity}
+              title={t('executiveDashboard.activity')}
+            >
+              {(rows) => {
+                const entries = rows.map((row) => ({
+                  row,
+                  label: t('executiveDashboard.processLabel', {
+                    mission: row.missionTitle,
+                    stage: stage(row.pipelineState),
+                  }),
+                }));
+                return (
+                  <>
+                    <p>{t('executiveDashboard.newProcesses')}</p>
+                    {entries.length ? (
+                      <ul className="executive-dashboard__list">
+                        {entries.map((entry) => {
+                          const { row, label } = entry;
+                          const matches = entries.filter((other) => other.label === label);
+                          const displayLabel =
+                            matches.length > 1
+                              ? t('executiveDashboard.numberedProcess', {
+                                  label,
+                                  position: formatNumber(matches.indexOf(entry) + 1),
+                                  total: formatNumber(matches.length),
+                                })
+                              : label;
+                          return (
+                            <li key={row.processId}>
+                              {canOpenMissions
+                                ? link(
+                                    `${missionDeepLink(row.missionId)}&process=${row.processId}`,
+                                    displayLabel,
+                                  )
+                                : displayLabel}
+                              <time dateTime={row.createdAt}>{date(row.createdAt)}</time>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      empty
+                    )}
+                  </>
+                );
+              }}
+            </DashboardWidget>
+          </div>
+        ) : null}
       </div>
     </PageShell>
   );

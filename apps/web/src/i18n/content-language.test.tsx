@@ -226,18 +226,18 @@ describe('Task workspace inside a French shell', () => {
     expect(isDeferredEnglishRoute('training')).toBe(false);
     expect(isDeferredEnglishRoute('commercial')).toBe(false);
     expect(isDeferredEnglishRoute('accounting')).toBe(false);
-    // The Overview page is translated, so it is never marked as English content.
+    // The dashboard is translated, so it is never marked as English content.
     expect(isDeferredEnglishRoute('home')).toBe(false);
   });
 });
 
 describe('translated surfaces carry no English override', () => {
-  it('leaves the localized Overview inside the document language', async () => {
+  it('leaves the localized dashboard inside the document language', async () => {
     restoreLanguage = stubBrowserLanguage('fr-FR');
     mockInternalSession();
     render(<App />);
 
-    const heading = await screen.findByRole('heading', { name: 'Vue d’ensemble' });
+    const heading = await screen.findByRole('heading', { name: 'Tableau de bord' });
     expect(document.documentElement.lang).toBe('fr');
     expect(effectiveLanguage(heading)).toBe('fr');
     expect(heading.closest('.legacy-english-content')).toBeNull();

@@ -88,7 +88,7 @@ describe('authenticated AppShell integration', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
     await waitFor(() => expect(overview).toHaveAttribute('aria-current', 'page'));
-    expect(screen.getByRole('heading', { name: 'Overview' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
   }, 10_000);
 
   it('keeps public opportunities outside the authenticated shell', async () => {

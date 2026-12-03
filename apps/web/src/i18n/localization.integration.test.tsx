@@ -148,11 +148,27 @@ describe('switching language in the shell', () => {
     fireEvent.change(languageSelect(), { target: { value: 'fr' } });
 
     expect(await screen.findByRole('link', { name: 'Accueil' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Tâches' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Candidats' })).toBeVisible();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
+        name: 'Tâches',
+      }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
+        name: 'Candidats',
+      }),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: /^Plus$/ }));
-    expect(screen.getByRole('link', { name: 'Rapports' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Comptabilité' })).toBeVisible();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
+        name: 'Rapports',
+      }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
+        name: 'Comptabilité',
+      }),
+    ).toBeVisible();
     expect(
       within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
         name: 'Administration',
@@ -164,7 +180,7 @@ describe('switching language in the shell', () => {
     expect(screen.getByText('API opérationnelle')).toBeVisible();
     expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Aller au contenu principal' })).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Vue d’ensemble', level: 1 })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Tableau de bord', level: 1 })).toBeVisible();
 
     expect(document.documentElement.lang).toBe('fr');
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe('fr');

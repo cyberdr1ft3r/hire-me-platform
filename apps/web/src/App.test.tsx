@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
 
 import { App } from './App.js';
+
+async function primaryLink(name: string | RegExp) {
+  const navigation = await screen.findByRole('navigation', { name: 'Primary navigation' });
+  return within(navigation).findByRole('link', { name });
+}
+
 import { AUTH_COORDINATION_KEY } from './auth/auth-cross-tab.js';
 import { openMissionRecord } from './missions/mission-test-navigation.js';
 import { taskDetail, taskSummary } from './tasks/task-test-data.js';
@@ -321,7 +327,7 @@ describe('App', () => {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /tasks/i }));
+    fireEvent.click(await primaryLink(/tasks/i));
 
     // The Tasks route is code-split and its board data is loaded after that
     // module mounts. Under the complete CI suite, this observable route+data
@@ -491,7 +497,7 @@ describe('App', () => {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /tasks/i }));
+    fireEvent.click(await primaryLink(/tasks/i));
     fireEvent.click(await screen.findByRole('button', { name: /new task/i }));
     fireEvent.change(await screen.findByLabelText(/^title/i), {
       target: { value: 'Call client after interview' },
@@ -652,7 +658,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     // Administration is a permission-filtered destination in the overflow menu.
     await openMoreMenu();
-    fireEvent.click(await screen.findByRole('link', { name: 'Administration' }));
+    fireEvent.click(await primaryLink('Administration'));
     fireEvent.click(screen.getByRole('button', { name: /^More$/ }));
     expect(
       within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', {
@@ -825,7 +831,7 @@ describe('App', () => {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /clients/i }));
+    fireEvent.click(await primaryLink(/clients/i));
 
     expect(await screen.findByRole('heading', { name: /clients/i })).toBeVisible();
     expect(await screen.findByText('Synthetic Client')).toBeVisible();
@@ -957,14 +963,14 @@ describe('App', () => {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /candidates/i }));
+    fireEvent.click(await primaryLink(/candidates/i));
 
     // Route-level chunks can compile cold in the browser test environment; keep
     // the assertion but allow the candidate module's measured lazy-load window.
     expect(
       await screen.findByRole('heading', { level: 1, name: /candidates/i }, { timeout: 5000 }),
     ).toBeVisible();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Overview' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Dashboard' })).toBeNull();
     expect(await screen.findByText('Synthetic Candidate')).toBeVisible();
 
     // The redesigned workspace opens creation from the page action, and its
@@ -1288,7 +1294,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /documents/i }));
+    fireEvent.click(await primaryLink(/documents/i));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Documents' }, { timeout: 3000 }),
@@ -1560,7 +1566,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Training' }));
+    fireEvent.click(await primaryLink('Training'));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Training' }, { timeout: 5000 }),
@@ -1605,7 +1611,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Training' }));
+    fireEvent.click(await primaryLink('Training'));
 
     expect(await screen.findByText('New training program')).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: 'Internal Onboarding' }));
@@ -1645,7 +1651,7 @@ describe('App', () => {
     await loginAs('viewonly-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Recruitment reporting' }),
@@ -1667,7 +1673,7 @@ describe('App', () => {
     await loginAs('viewonly-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
 
     const heading = await screen.findByRole('heading', {
       level: 1,
@@ -1689,7 +1695,7 @@ describe('App', () => {
     await loginAs('full-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
 
     const exportButton = await screen.findByRole('button', { name: /export csv/i });
     fireEvent.click(exportButton);
@@ -1708,7 +1714,7 @@ describe('App', () => {
     await loginAs('navigation-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
     fireEvent.click(
       await screen.findByRole('link', { name: 'Open candidate Deep Link Candidate' }),
     );
@@ -1893,7 +1899,7 @@ describe('App', () => {
     await loginAs('accounting-reader@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Accounting' }));
+    fireEvent.click(await primaryLink('Accounting'));
 
     expect(
       await screen.findByRole('heading', { name: 'Accounting' }, { timeout: 3000 }),
@@ -1927,7 +1933,7 @@ describe('App', () => {
     await loginAs('accounting-operator@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Accounting' }));
+    fireEvent.click(await primaryLink('Accounting'));
 
     expect(await screen.findByRole('button', { name: 'Record payment' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Client balances' })).toBeVisible();

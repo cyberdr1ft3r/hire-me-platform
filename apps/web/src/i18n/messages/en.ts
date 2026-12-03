@@ -147,7 +147,9 @@ export const enMessages = {
   },
   executiveDashboard: {
     title: 'Executive dashboard',
-    description: 'Recruitment and operational priorities for the work you can access.',
+    staffTitle: 'Dashboard',
+    welcome: 'Welcome, {name}',
+    shortcuts: 'Shortcuts',
     pulse: 'Recruitment snapshot',
     active: 'Active missions',
     pipeline: 'Candidate pipeline',

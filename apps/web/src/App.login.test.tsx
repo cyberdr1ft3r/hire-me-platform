@@ -79,7 +79,11 @@ describe('Login Page v2', () => {
     await fillCredentials();
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
 
-    expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    expect(screen.getByText('Welcome, Login Tester')).toBeVisible();
+    const shortcuts = screen.getByRole('region', { name: 'Shortcuts' });
+    expect(shortcuts.querySelector('a[href="/agenda"]')).not.toBeNull();
+    expect(shortcuts.querySelector('a[href="/admin"], a[href="/tasks"]')).toBeNull();
     expect(screen.getByLabelText('Account and session')).toBeVisible();
   });
 
@@ -129,7 +133,7 @@ describe('Login Page v2', () => {
     expect(api.loginCalls()).toBe(1);
 
     resolveLogin(json(authResponse()));
-    expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   });
 
   it('reveals and hides the password through an accessible non-submit control', async () => {
@@ -165,7 +169,7 @@ describe('Login Page v2', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Login' }));
 
     await waitFor(() => expect(api.loginCalls()).toBe(1));
-    expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   });
 
   it('switches the complete login experience between English and French', async () => {

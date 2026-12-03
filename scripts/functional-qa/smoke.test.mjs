@@ -68,20 +68,23 @@ async function request(token, url, method = 'GET', body) {
     body: JSON.stringify(body),
   });
 }
-async function login(page, email = admin) {
-  await page.goto(web, { waitUntil: 'domcontentloaded' });
+async function login(page, email = admin, destination = '/') {
+  await page.goto(new URL(destination, web).href, { waitUntil: 'domcontentloaded' });
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   const loginResponse = response(page, 'POST', '/auth/login');
   await button(page, 'Login').click();
   const result = await loginResponse;
   assert.equal(result.status(), 201, 'Login status');
-  await heading(page, 'Overview').or(heading(page, 'Executive dashboard')).waitFor();
+  if (destination === '/') {
+    await heading(page, 'Dashboard').or(heading(page, 'Executive dashboard')).waitFor();
+  }
   return (await result.json()).accessToken;
 }
 
 test('executive-dashboard: real widgets, retry, language, drilldown and restricted fallback', async () => {
-  let restrictedEmail;
+  let restrictedEmail, employeeEmail, taskPath;
+  const employeeTask = `Employee overdue task ${run}`;
   await withPage(async (page) => {
     const token = await login(page);
     const dashboard = heading(page, 'Executive dashboard');
@@ -195,6 +198,32 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
       201,
     );
 
+    employeeEmail = `dashboard-employee-${run}@qa.hireme.test`;
+    const employeeResponse = await request(token, '/v1/admin/users', 'POST', {
+      displayName: 'QA dashboard employee',
+      email: employeeEmail,
+      initialPassword: password,
+      locale: 'en',
+    });
+    assert.equal(employeeResponse.status, 201);
+    const { user: employee } = await employeeResponse.json();
+    assert.equal(
+      (
+        await request(token, `/v1/admin/users/${employee.id}/roles`, 'POST', {
+          roleName: 'EMPLOYEE',
+        })
+      ).status,
+      201,
+    );
+    const taskResponse = await request(token, '/v1/tasks', 'POST', {
+      title: employeeTask,
+      ownerUserId: employee.id,
+      dueAt: new Date(Date.now() - 86_400_000).toISOString(),
+    });
+    assert.equal(taskResponse.status, 201);
+    const { task: overdueTask } = await taskResponse.json();
+    taskPath = `/tasks?task=${overdueTask.id}`;
+
     const summaryPath = '**/v1/reporting/recruitment/summary';
     await page.route(summaryPath, (route) => route.fulfill({ status: 503 }));
     const restored = response(page, 'POST', '/auth/refresh');
@@ -245,6 +274,13 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
     await page.setViewportSize({ width: 390, height: 844 });
     await heading(page, 'Tableau de bord exécutif').waitFor();
     await page.getByRole('link', { name: title, exact: true }).waitFor();
+    const interviewsTop = (
+      await page.getByRole('region', { name: 'Vos prochains entretiens' }).boundingBox()
+    ).y;
+    const reportingTop = (
+      await page.getByRole('region', { name: 'Vue du recrutement' }).boundingBox()
+    ).y;
+    assert.ok(interviewsTop < reportingTop, 'Staff work must precede reporting on mobile');
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({
       path: path.join(evidence, 'executive-dashboard-mobile-fr.png'),
@@ -258,11 +294,40 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
         requests.push(request.url());
     });
     const token = await login(page, restrictedEmail);
-    await heading(page, 'Overview').waitFor();
+    await heading(page, 'Dashboard').waitFor();
     assert.equal(await heading(page, 'Executive dashboard').count(), 0);
+    await page.getByText('Welcome, QA dashboard guest').waitFor();
+    const shortcuts = page.getByRole('region', { name: 'Shortcuts' });
+    await shortcuts.locator('a[href="/agenda"]').waitFor();
+    assert.equal(await shortcuts.locator('a[href="/admin"], a[href="/tasks"]').count(), 0);
     assert.deepEqual(requests, []);
     assert.equal((await request(token, '/v1/reporting/recruitment/summary')).status, 403);
     await page.screenshot({ path: path.join(evidence, 'executive-dashboard-restricted.png') });
+  });
+  await withPage(
+    async (page) => {
+      const reportingCalls = [];
+      page.on('request', (req) => {
+        if (new URL(req.url()).pathname.startsWith('/v1/reporting/'))
+          reportingCalls.push(req.url());
+      });
+      await login(page, employeeEmail);
+      await page.getByText('Welcome, QA dashboard employee').waitFor();
+      const work = page.getByRole('region', { name: 'Tasks requiring attention' });
+      const taskLink = work.getByRole('link', { name: employeeTask });
+      await taskLink.waitFor();
+      assert.equal(await taskLink.getAttribute('href'), taskPath);
+      assert.equal(await page.getByRole('region', { name: 'Recruitment snapshot' }).count(), 0);
+      assert.deepEqual(reportingCalls, []);
+      await page.screenshot({ path: path.join(evidence, 'staff-dashboard-employee-mobile.png') });
+    },
+    { width: 390, height: 844 },
+  );
+  await withPage(async (page) => {
+    await login(page, employeeEmail, taskPath);
+    assert.equal(new URL(page.url()).pathname + new URL(page.url()).search, taskPath);
+    await heading(page, 'Task pipeline').waitFor();
+    assert.equal(await heading(page, 'Dashboard').count(), 0);
   });
 });
 
@@ -292,7 +357,7 @@ test('protected route, refresh on reload, and logout', async () => {
       await page.unroute('**/auth/refresh');
     }
     assert.equal((await refresh).status(), 201);
-    await heading(page, 'Overview').or(heading(page, 'Executive dashboard')).waitFor();
+    await heading(page, 'Dashboard').or(heading(page, 'Executive dashboard')).waitFor();
     const logout = response(page, 'POST', '/auth/logout');
     logout.catch(() => {});
     await page.getByLabel('Account and session').click();
@@ -1055,7 +1120,7 @@ test('administration-users: Training keeps the first trusted key, guards Console
     assert.equal(await reference.inputValue(), '');
     await page.locator('[data-dirty="true"]').waitFor({ state: 'detached' });
     await overview.click();
-    await heading(page, 'Overview').or(heading(page, 'Executive dashboard')).waitFor();
+    await heading(page, 'Dashboard').or(heading(page, 'Executive dashboard')).waitFor();
     await page.getByRole('tab', { name: 'Training' }).press('Enter');
     await create.locator('summary').press('Enter');
     const programReference = `QA-${run}`;

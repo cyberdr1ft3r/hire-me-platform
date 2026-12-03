@@ -1256,16 +1256,6 @@
   flex-shrink: 0;
 }
 
-.app-home__intro {
-  border-block-start: var(--border-width) solid var(--color-border);
-  max-width: var(--layout-reading-max);
-  padding-block-start: var(--space-6);
-}
-
-.app-home__intro h2 {
-  font-size: var(--font-size-5);
-}
-
 /* Mobile rules follow the shared header rules to preserve responsive precedence. */
 @media (max-width: 56.25rem) {
   .ui-page-header {

@@ -169,7 +169,9 @@ export const frMessages: Messages = {
   },
   executiveDashboard: {
     title: 'Tableau de bord exécutif',
-    description: 'Les priorités de recrutement et d’opérations selon vos accès.',
+    staffTitle: 'Tableau de bord',
+    welcome: 'Bienvenue, {name}',
+    shortcuts: 'Raccourcis',
     pulse: 'Vue du recrutement',
     active: 'Missions actives',
     pipeline: 'Candidats de la mission',
