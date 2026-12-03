@@ -258,6 +258,17 @@ test('Chrome staff invitation, client requests, draft mission and consented publ
     await page.getByRole('combobox', { name: /langue/i }).selectOption('en');
     await button(page, 'Sign out').press('Enter');
     await heading(page, 'Client sign in').waitFor();
+    await page
+      .getByText('Track your hiring requests and review shortlists.', { exact: true })
+      .waitFor();
+    await page.getByRole('combobox', { name: /language/i }).selectOption('fr');
+    await page
+      .getByText('Suivez vos demandes de recrutement et consultez vos listes de candidats.', {
+        exact: true,
+      })
+      .waitFor();
+    await shot(page, 'client-login-caption-fr');
+    await page.getByRole('combobox', { name: /langue/i }).selectOption('en');
     await page.getByRole('link', { name: 'Forgot password?' }).press('Enter');
     await page.getByLabel(/^Email address/).fill(email);
     await button(page, 'Continue').press('Enter');

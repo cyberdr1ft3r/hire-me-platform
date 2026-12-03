@@ -138,6 +138,24 @@ test('Chrome verifies candidate ownership from direct unlisted job through recei
     await page.getByRole('link', { name: 'Apply now' }).press('Enter');
     await page.getByRole('link', { name: 'Create a candidate account' }).waitFor();
     assert.equal(await page.getByRole('form').count(), 0);
+    const signInLink = page.getByRole('link', { name: 'Candidate sign in', exact: true });
+    await signInLink.press('Enter');
+    await page
+      .getByText('Discover new job opportunities and track your applications.', { exact: true })
+      .waitFor();
+    assert.equal(
+      new URL(page.url()).searchParams.get('returnTo'),
+      '/opportunities/' + unlisted.slug + '#apply',
+    );
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('fr');
+    await page
+      .getByText('Découvrez de nouvelles offres d’emploi et suivez vos candidatures.', {
+        exact: true,
+      })
+      .waitFor();
+    await shot(page, 'candidate-login-caption-fr');
+    await page.getByRole('combobox', { name: 'Langue' }).selectOption('en');
+    await page.goBack();
     await page.getByRole('link', { name: 'Create a candidate account' }).press('Enter');
     await finishSignup(page, email);
     await page.waitForURL(opening + '#apply');

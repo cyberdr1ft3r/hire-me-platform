@@ -26,6 +26,7 @@ import { CandidateGoogleButton } from './CandidateGoogleButton.js';
 const labels = {
   en: {
     login: 'Candidate sign in',
+    signInLead: 'Discover new job opportunities and track your applications.',
     signup: 'Create a candidate account',
     forgot: 'Forgot password?',
     reset: 'Choose a new password',
@@ -54,6 +55,7 @@ const labels = {
   },
   fr: {
     login: 'Connexion candidat',
+    signInLead: 'Découvrez de nouvelles offres d’emploi et suivez vos candidatures.',
     signup: 'Créer un compte candidat',
     forgot: 'Mot de passe oublié ?',
     reset: 'Choisir un nouveau mot de passe',
@@ -123,6 +125,7 @@ export function CandidatePortal({ pathname }: { pathname: string }) {
     <PublicSite>
       <section className="public-page public-apply">
         <h1>{mode === 'profile' || mode === 'documents' ? workspace[mode] : copy[mode]}</h1>
+        {mode === 'login' ? <p className="public-intro__lead">{copy.signInLead}</p> : null}
         {account && config?.enabled ? (
           <CandidateWorkspaceNavigation copy={workspace} page={mode} />
         ) : !account ? (

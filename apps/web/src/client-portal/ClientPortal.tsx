@@ -51,6 +51,9 @@ export function ClientPortal({ pathname }: { pathname: string }) {
         className={`public-page client-portal${dashboard ? ' client-portal--dashboard' : ''}`}
       >
         <h1>{dashboard ? copy.portal : copy[mode]}</h1>
+        {!dashboard && mode === 'login' ? (
+          <p className="public-intro__lead">{copy.signInLead}</p>
+        ) : null}
         {failed ? (
           <>
             <p role="alert">{copy.error}</p>
