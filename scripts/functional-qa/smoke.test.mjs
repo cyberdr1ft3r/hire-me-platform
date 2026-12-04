@@ -286,6 +286,12 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
       path: path.join(evidence, 'executive-dashboard-mobile-fr.png'),
       fullPage: true,
     });
+    const navigationTrigger = button(page, 'Ouvrir la navigation');
+    await navigationTrigger.click();
+    const navigationDrawer = page.getByRole('dialog', { name: 'Navigation mobile' });
+    await button(navigationDrawer, 'Fermer la navigation').click();
+    await navigationDrawer.waitFor({ state: 'hidden' });
+    assert.ok(await navigationTrigger.evaluate((element) => document.activeElement === element));
   });
   await withPage(async (page) => {
     const requests = [];
