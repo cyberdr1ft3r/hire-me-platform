@@ -36,7 +36,6 @@ export function AdminPanel({
   return (
     <DirectoryPage
       className="admin-workspace"
-      description={t('admin.header.description')}
       eyebrow={t('admin.header.eyebrow')}
       title={t('admin.header.title')}
       toolbar={

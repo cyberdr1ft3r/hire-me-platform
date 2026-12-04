@@ -275,8 +275,6 @@ export const enMessages = {
   },
   admin: {
     header: {
-      description:
-        'Manage company billing, internal users, and approved access from focused permission-safe sections.',
       eyebrow: 'System',
       title: 'Administration',
     },

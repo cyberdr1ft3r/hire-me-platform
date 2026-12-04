@@ -34,11 +34,7 @@ export function AccountingWorkspace({
 
   return (
     <section aria-label={t('accounting.region')} className="accounting">
-      <PageHeader
-        description={t('accounting.header.description')}
-        eyebrow={t('accounting.header.eyebrow')}
-        title={t('accounting.header.title')}
-      />
+      <PageHeader eyebrow={t('accounting.header.eyebrow')} title={t('accounting.header.title')} />
 
       <ol aria-label={t('accounting.header.chainLabel')} className="accounting-chain-hint">
         <li>{t('accounting.header.chain.quotation')}</li>

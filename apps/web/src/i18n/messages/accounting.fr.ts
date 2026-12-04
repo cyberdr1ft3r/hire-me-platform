@@ -12,8 +12,6 @@ export const accountingFr: Messages['accounting'] = {
       quotation: 'Devis',
     },
     chainLabel: 'Du devis au paiement',
-    description:
-      'Enregistrez les paiements clients et imputez-les sur les factures émises, suivez les dépenses, et consultez les soldes clients et la rentabilité.',
     eyebrow: 'Activité',
     title: 'Comptabilité',
   },

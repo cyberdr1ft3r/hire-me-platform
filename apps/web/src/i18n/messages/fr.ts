@@ -299,8 +299,6 @@ export const frMessages: Messages = {
   },
   admin: {
     header: {
-      description:
-        'Gérez la facturation de l’entreprise, les utilisateurs internes et les accès approuvés dans des sections ciblées et sécurisées.',
       eyebrow: 'Système',
       title: 'Administration',
     },
