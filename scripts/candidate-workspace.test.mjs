@@ -195,7 +195,12 @@ test('Chrome candidate profile and versioned CVs preserve historical application
       .setInputFiles(pdf('second-cv.pdf', 'second synthetic CV'));
     await replaceForm.getByRole('button', { name: 'Replace CV', exact: true }).press('Enter');
     await heading('second-cv.pdf').waitFor();
-    await page.getByText('Previous versions', { exact: true }).press('Enter');
+    const previousVersions = page.getByText('Previous versions', { exact: true });
+    for (const control of [link('Download').first(), previousVersions]) {
+      const bounds = await control.boundingBox();
+      assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44);
+    }
+    await previousVersions.press('Enter');
     await page.getByText(/Version 1 · first-cv\.pdf/).waitFor();
 
     await link('My Applications').press('Enter');

@@ -72,6 +72,28 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.candidate-workspace__receipt {
+  margin-block-start: var(--space-3);
+}
+
+@media (max-width: 47.999rem), (pointer: coarse) {
+  .candidate-workspace__cvs a,
+  .candidate-workspace__cvs summary {
+    min-block-size: var(--hit-target-min);
+    min-inline-size: var(--hit-target-min);
+  }
+
+  .candidate-workspace__cvs a {
+    align-items: center;
+    display: inline-flex;
+  }
+
+  .candidate-workspace__cvs summary {
+    cursor: pointer;
+    padding-block: var(--space-2);
+  }
+}
+
 .candidate-workspace__receipt dt {
   font-weight: 700;
 }
