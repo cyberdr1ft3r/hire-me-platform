@@ -319,10 +319,8 @@ describe('messaging API (Issue #179)', { timeout: 120_000 }, () => {
         const third = await createUser('third');
         const groupId = await createGroup(owner, [peer.id, third.id]);
         const message = await sendOk(owner, groupId);
-        const external = await createActor(`external-${userType}`, {
-          userType,
-          role: RoleName.EMPLOYEE,
-        });
+        const external = await createActor(`external-${userType}`, { role: RoleName.EMPLOYEE });
+        await prisma.user.update({ where: { id: external.id }, data: { userType } });
         const before = {
           conversations: await prisma.conversation.count(),
           members: await prisma.conversationMember.count(),
@@ -357,8 +355,8 @@ describe('messaging API (Issue #179)', { timeout: 120_000 }, () => {
           const result = await api(external, method, path, body);
           expect({ path, status: result.status, code: code(result) }).toEqual({
             path,
-            status: 403,
-            code: 'MESSAGING_ACTOR_NOT_ELIGIBLE',
+            status: 401,
+            code: 'AUTHENTICATION_FAILED',
           });
         }
         expect({

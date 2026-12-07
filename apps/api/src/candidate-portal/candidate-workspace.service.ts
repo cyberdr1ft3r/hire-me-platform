@@ -254,7 +254,7 @@ export class CandidateWorkspace {
         selectedPortalCvVersion: { select: { version: true } },
         files: {
           where: { category: 'CV' },
-          select: { candidateDocumentVersion: { select: { filename: true } } },
+          select: { sanitizedFilename: true },
           take: 1,
         },
       },
@@ -272,7 +272,7 @@ export class CandidateWorkspace {
       availability: row.submittedAvailability,
       professionalLinks: row.submittedProfessionalLinks,
       motivation: row.submittedMotivation,
-      cvFilename: row.files[0]?.candidateDocumentVersion.filename ?? null,
+      cvFilename: row.files[0]?.sanitizedFilename ?? null,
       libraryVersion: row.selectedPortalCvVersion?.version ?? null,
     };
   }

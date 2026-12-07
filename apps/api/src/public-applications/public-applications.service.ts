@@ -182,16 +182,16 @@ export class PublicApplicationsService {
     const storedKeys: string[] = [];
 
     try {
-      const scanner = ownerIdentityId ? this.candidateScanner : this.malwareScan;
-      if (scanner) {
-        for (const file of preparedFiles) {
-          await scanner.scan(file.buffer, {
-            source: 'public_application',
-            mimeType: file.contentType,
-            filename: file.sanitizedFilename,
-            storageKey: file.storageKey,
-          });
-        }
+      const scanner = ownerIdentityId
+        ? this.candidateScanner
+        : (this.malwareScan ?? this.candidateScanner);
+      for (const file of preparedFiles) {
+        await scanner.scan(file.buffer, {
+          source: 'public_application',
+          mimeType: file.contentType,
+          filename: file.sanitizedFilename,
+          storageKey: file.storageKey,
+        });
       }
 
       for (const file of preparedFiles) {
@@ -409,7 +409,11 @@ export class PublicApplicationsService {
         submittedCountry: application.submittedCountry,
         submittedCurrentPosition: application.submittedCurrentPosition,
         fileCount: application.files.length,
-        ...(application.ownerIdentityId && application.files.some((file) => file.category === 'CV')
+        ...(application.files.some(
+          (file) =>
+            file.category === 'CV' &&
+            (application.ownerIdentityId || file.candidateDocumentVersionId === null),
+        )
           ? { portalCvAvailable: true as const }
           : {}),
         submittedAt: application.submittedAt.toISOString(),
@@ -435,7 +439,17 @@ export class PublicApplicationsService {
         publicCandidateApplicationId: applicationId,
         missionId,
         category: 'CV',
-        application: { ownerIdentityId: { not: null }, status: { not: 'ARCHIVED' } },
+        application: { status: { not: 'ARCHIVED' } },
+        OR: [
+          {
+            application: { ownerIdentityId: { not: null } },
+            candidateDocumentVersion: { status: 'ACTIVE', archivedAt: null },
+          },
+          {
+            application: { ownerIdentityId: null },
+            candidateDocumentVersionId: null,
+          },
+        ],
         mission: {
           archivedAt: null,
           ...(canTransfer
@@ -446,7 +460,6 @@ export class PublicApplicationsService {
                 },
               }),
         },
-        candidateDocumentVersion: { status: 'ACTIVE', archivedAt: null },
       },
       select: { id: true, storageKey: true, mimeType: true, sanitizedFilename: true },
     });
@@ -634,15 +647,16 @@ export class PublicApplicationsService {
     });
 
     for (const file of files) {
-      await this.createDocumentVersion(
-        transaction,
-        candidate.id,
-        mission.id,
-        missionCandidate.id,
-        application.id,
-        opportunity.id,
+      await this.storeApplicationFile(transaction, {
+        candidateId: candidate.id,
+        missionId: mission.id,
+        missionCandidateId: missionCandidate.id,
+        applicationId: application.id,
+        opportunityId: opportunity.id,
         file,
-      );
+        // An unverified email match must never alter an existing CRM document.
+        applicationOnly: !ownerIdentityId && Boolean(existingCandidate),
+      });
     }
 
     await transaction.auditLog.create({
@@ -657,15 +671,46 @@ export class PublicApplicationsService {
     return true;
   }
 
+  private async storeApplicationFile(
+    transaction: PrismaTransaction,
+    input: {
+      candidateId: string;
+      missionId: string;
+      missionCandidateId: string;
+      applicationId: string;
+      opportunityId: string;
+      file: PreparedFile;
+      applicationOnly: boolean;
+    },
+  ): Promise<void> {
+    const { candidateId, missionId, missionCandidateId, applicationId, opportunityId, file } =
+      input;
+    const versionId = input.applicationOnly
+      ? null
+      : await this.createDocumentVersion(transaction, candidateId, file);
+    await transaction.publicCandidateApplicationFile.create({
+      data: {
+        publicCandidateApplicationId: applicationId,
+        publicOpportunityId: opportunityId,
+        missionId,
+        missionCandidateId,
+        candidateId,
+        candidateDocumentVersionId: versionId,
+        category: file.category,
+        originalFilename: file.filename,
+        sanitizedFilename: file.sanitizedFilename,
+        mimeType: file.contentType,
+        sizeBytes: file.sizeBytes,
+        storageKey: file.storageKey,
+      },
+    });
+  }
+
   private async createDocumentVersion(
     transaction: PrismaTransaction,
     candidateId: string,
-    missionId: string,
-    missionCandidateId: string,
-    applicationId: string,
-    opportunityId: string,
     file: PreparedFile,
-  ): Promise<void> {
+  ): Promise<string> {
     const documentType = toCandidateDocumentType(file.category);
     const existingCvDocument =
       file.category === PublicApplicationFileCategory.CV
@@ -711,22 +756,7 @@ export class PublicApplicationsService {
       where: { id: document.id },
       data: { currentVersionId: version.id },
     });
-    await transaction.publicCandidateApplicationFile.create({
-      data: {
-        publicCandidateApplicationId: applicationId,
-        publicOpportunityId: opportunityId,
-        missionId,
-        missionCandidateId,
-        candidateId,
-        candidateDocumentVersionId: version.id,
-        category: file.category,
-        originalFilename: file.filename,
-        sanitizedFilename: file.sanitizedFilename,
-        mimeType: file.contentType,
-        sizeBytes: file.sizeBytes,
-        storageKey: file.storageKey,
-      },
-    });
+    return version.id;
   }
 
   private async findAvailableOpportunity(

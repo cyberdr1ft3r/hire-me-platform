@@ -1250,7 +1250,7 @@ model PublicCandidateApplicationFile {
   missionId                    String                        @db.Uuid
   missionCandidateId           String                        @db.Uuid
   candidateId                  String                        @db.Uuid
-  candidateDocumentVersionId   String                        @unique @db.Uuid
+  candidateDocumentVersionId   String?                       @unique @db.Uuid
   category                     PublicApplicationFileCategory
   originalFilename             String
   sanitizedFilename            String
@@ -1265,7 +1265,7 @@ model PublicCandidateApplicationFile {
   mission                  RecruitmentMission         @relation(fields: [missionId], references: [id], onDelete: Restrict)
   missionCandidate         MissionCandidate           @relation(fields: [missionCandidateId], references: [id], onDelete: Restrict)
   candidate                Candidate                  @relation(fields: [candidateId], references: [id], onDelete: Restrict)
-  candidateDocumentVersion CandidateDocumentVersion   @relation(fields: [candidateDocumentVersionId], references: [id], onDelete: Restrict)
+  candidateDocumentVersion CandidateDocumentVersion?  @relation(fields: [candidateDocumentVersionId], references: [id], onDelete: Restrict)
 
   @@index([publicCandidateApplicationId])
   @@index([publicOpportunityId])

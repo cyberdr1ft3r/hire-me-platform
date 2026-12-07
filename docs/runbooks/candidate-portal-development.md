@@ -42,3 +42,9 @@ pnpm --filter @hire-me/api test:db -- test/candidate-workspace.integration.test.
 ```
 
 The application creates or reuses a dedicated CRM intake record provisioned by the identity's own submissions. Existing email matches never confer ownership or cause the portal to update a CRM profile. Capacity is 20 active CVs, 20 versions per CV, and 100 versions or 100 MiB retained per identity. Library removal is logical. Retention and deletion policy for historical data remain release decisions.
+
+### Public application attachments
+
+Public applications require a clean scan for every attachment, even when candidate sign-in is disabled. Configure a private ClamAV socket or loopback listener where the API process can reach it. An unavailable or unconfigured scanner leaves the application unsubmitted and attachments unstored.
+
+When an anonymous submission matches an existing CRM candidate, its attachments are saved with the submission only. The submission does not promote its CV to the candidate's current CRM CV. Authorized staff can review that submission's CV without changing the candidate's active document. Keep the Candidate Portal production gate until the release is separately approved and its deployment prerequisites are verified.

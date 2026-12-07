@@ -419,7 +419,7 @@ it('denies staff endpoints to a legacy client user even with an internal bearer 
   const role = await prisma.role.findUniqueOrThrow({ where: { name: 'CLIENT_USER' } });
   await prisma.userRole.create({ data: { userId: legacy.id, roleId: role.id } });
   const bearer = app.get(TokenService).createAccessToken(legacy.id).token;
-  await request(internal(orgs[0]!), 403, { bearer });
+  await request(internal(orgs[0]!), 401, { bearer });
   await request(external + 'dashboard', 401, { bearer });
   vi.stubEnv('CLIENT_PORTAL_ENABLED', 'false');
   try {

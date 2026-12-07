@@ -3,7 +3,7 @@ import { CanActivate, ExecutionContext, Inject, Injectable } from '@nestjs/commo
 import { AuthenticationFailedException } from './auth.errors.js';
 import type { RequestWithUser } from './auth.types.js';
 import { TokenService } from './token.service.js';
-import { UserStatus } from '../persistence/prisma/generated-client.js';
+import { UserStatus, UserType } from '../persistence/prisma/generated-client.js';
 import { PrismaService } from '../persistence/prisma/prisma.service.js';
 
 @Injectable()
@@ -52,6 +52,7 @@ export class AuthGuard implements CanActivate {
       where: {
         id: userId,
         status: UserStatus.ACTIVE,
+        userType: UserType.INTERNAL,
         archivedAt: null,
       },
     });

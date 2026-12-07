@@ -20,6 +20,7 @@ import {
   PrismaClient,
   RoleName,
   UserStatus,
+  UserType,
 } from '../src/persistence/prisma/generated-client.js';
 import { ensurePermissionForTest } from './support/permission-fixtures.js';
 
@@ -495,6 +496,29 @@ describe('administration user access management', () => {
     expect(removedBody.user.roles).not.toContain(RoleName.GUEST);
   });
 
+  it('requires an active super administrator to grant the super administrator role', async () => {
+    const adminToken = await loginAccessToken(
+      baseUrl,
+      await createUserEmail('grant-ordinary-admin@admin.test', RoleName.ADMIN),
+    );
+    const superToken = await loginAccessToken(
+      baseUrl,
+      await createUserEmail('grant-super-admin@admin.test', RoleName.SUPER_ADMIN),
+    );
+    const target = await createUser('grant-role-target@admin.test');
+    const assign = (token: string) =>
+      fetch(`${baseUrl}/v1/admin/users/${target}/roles`, {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({ roleName: RoleName.SUPER_ADMIN }),
+      });
+    const denied = await assign(adminToken);
+    expect(denied.status).toBe(403);
+    expect(await denied.json()).toMatchObject({ error: { code: 'SUPER_ADMIN_REQUIRED' } });
+    const allowed = await assign(superToken);
+    expect(allowed.status).toBe(201);
+  });
+
   it('protects the last active SUPER_ADMIN under concurrent demotion attempts', async () => {
     const actorToken = await loginAccessToken(
       baseUrl,
@@ -622,6 +646,13 @@ describe('administration user access management', () => {
     expect(archivedLogin.status).toBe(401);
   });
 
+  it('accepts staff credentials only for internal accounts', async () => {
+    const email = 'non-staff-password@admin.test';
+    const userId = await createUser(email);
+    await prisma.user.update({ where: { id: userId }, data: { userType: UserType.CLIENT } });
+    expect((await login(baseUrl, email)).status).toBe(401);
+  });
+
   it('rejects still-unexpired access tokens immediately after suspension or archival', async () => {
     const adminToken = await loginAccessToken(
       baseUrl,
@@ -667,6 +698,21 @@ describe('administration user access management', () => {
     expect(archival.status).toBe(200);
     expect(afterSuspension.status).toBe(401);
     expect(afterArchival.status).toBe(401);
+
+    const reactivated = await fetch(`${baseUrl}/v1/admin/users/${suspendedId}/status`, {
+      method: 'PATCH',
+      headers: authHeaders(adminToken),
+      body: JSON.stringify({ status: UserStatus.ACTIVE }),
+    });
+    expect(reactivated.status).toBe(200);
+    const previousToken = await fetch(`${baseUrl}/auth/me`, {
+      headers: authHeaders(suspendedToken),
+    });
+    expect(previousToken.status).toBe(401);
+    const newToken = await loginAccessToken(baseUrl, 'eligibility-suspended@admin.test');
+    expect((await fetch(`${baseUrl}/auth/me`, { headers: authHeaders(newToken) })).status).toBe(
+      200,
+    );
   });
 
   it('revokes selected and all active refresh sessions without exposing token hashes', async () => {

@@ -52,6 +52,7 @@ export class AuthService {
 
     if (
       !user?.passwordCredential ||
+      user.userType !== 'INTERNAL' ||
       user.status !== 'ACTIVE' ||
       user.archivedAt ||
       !passwordMatches
@@ -95,7 +96,11 @@ export class AuthService {
       throw new AuthenticationFailedException();
     }
 
-    if (existing.user.status !== 'ACTIVE' || existing.user.archivedAt) {
+    if (
+      existing.user.userType !== 'INTERNAL' ||
+      existing.user.status !== 'ACTIVE' ||
+      existing.user.archivedAt
+    ) {
       await this.revokeSessionFamily(existing.userId, existing.sessionFamilyId, context);
       throw new AuthenticationFailedException();
     }
@@ -113,6 +118,7 @@ export class AuthService {
           id: existing.userId,
           status: 'ACTIVE',
           archivedAt: null,
+          userType: 'INTERNAL',
           credentialVersion: existing.user.credentialVersion,
         },
         select: { id: true },
@@ -213,7 +219,7 @@ export class AuthService {
 
   async getMe(userId: string): Promise<MeResponse> {
     const user = await this.prisma.user.findFirstOrThrow({
-      where: { id: userId, status: 'ACTIVE', archivedAt: null },
+      where: { id: userId, userType: 'INTERNAL', status: 'ACTIVE', archivedAt: null },
     });
     const permissions = await this.permissions.getEffectivePermissionCodes(user.id);
 
@@ -244,6 +250,7 @@ export class AuthService {
           id: userId,
           status: 'ACTIVE',
           archivedAt: null,
+          userType: 'INTERNAL',
           credentialVersion: verifiedVersion,
         },
       });

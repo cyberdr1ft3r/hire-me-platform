@@ -237,55 +237,72 @@ export class AdminService {
     actorUserId: string,
     context: RequestContext,
   ): Promise<AdminUserDetailResponse> {
-    const role = await this.prisma.role.findFirst({
-      where: { name: input.roleName, status: RoleStatus.ACTIVE, archivedAt: null },
-      include: {
-        permissions: {
-          where: { archivedAt: null, permission: { status: PermissionStatus.ACTIVE } },
-          include: { permission: true },
+    await this.prisma.$transaction(async (transaction) => {
+      const role = await transaction.role.findFirst({
+        where: { name: input.roleName, status: RoleStatus.ACTIVE, archivedAt: null },
+        include: {
+          permissions: {
+            where: { archivedAt: null, permission: { status: PermissionStatus.ACTIVE } },
+            include: { permission: true },
+          },
         },
-      },
-    });
+      });
 
-    if (!role) {
-      throw notFound('ROLE_NOT_FOUND', 'Role was not found.');
-    }
+      if (!role) {
+        throw notFound('ROLE_NOT_FOUND', 'Role was not found.');
+      }
 
-    const actorPermissions = new Set(
-      await this.permissions.getEffectivePermissionCodes(actorUserId),
-    );
-    const missing = role.permissions
-      .map((rolePermission) => rolePermission.permission.code)
-      .filter((code) => !actorPermissions.has(code));
+      if (role.name === RoleName.SUPER_ADMIN) {
+        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(${SUPER_ADMIN_INVARIANT_LOCK_ID})`;
+        if (!(await this.userHasActiveRole(actorUserId, RoleName.SUPER_ADMIN, transaction))) {
+          throw forbidden(
+            'SUPER_ADMIN_REQUIRED',
+            'Only an active super administrator can grant this role.',
+          );
+        }
+      }
 
-    if (missing.length > 0) {
-      throw forbidden(
-        'ROLE_PERMISSION_SCOPE_EXCEEDED',
-        'Role assignment would grant permissions outside the administrator effective scope.',
+      const actorPermissions = new Set(
+        await this.permissions.getEffectivePermissionCodes(actorUserId, transaction),
       );
-    }
+      const missing = role.permissions
+        .map((rolePermission) => rolePermission.permission.code)
+        .filter((code) => !actorPermissions.has(code));
 
-    await this.ensureInternalUserExists(userId);
-    await this.prisma.userRole.upsert({
-      where: {
-        userId_roleId: {
+      if (missing.length > 0) {
+        throw forbidden(
+          'ROLE_PERMISSION_SCOPE_EXCEEDED',
+          'Role assignment would grant permissions outside the administrator effective scope.',
+        );
+      }
+
+      await this.ensureInternalUserExists(userId, transaction);
+      await transaction.userRole.upsert({
+        where: {
+          userId_roleId: {
+            userId,
+            roleId: role.id,
+          },
+        },
+        update: { archivedAt: null },
+        create: {
           userId,
           roleId: role.id,
         },
-      },
-      update: { archivedAt: null },
-      create: {
-        userId,
-        roleId: role.id,
-      },
-    });
+      });
 
-    await this.audit.record('admin.user.role_assigned', context, {
-      actorUserId,
-      targetUserId: userId,
-      entityType: 'User',
-      entityId: userId,
-      metadataSummary: `Role assigned: ${role.name}.`,
+      await this.audit.record(
+        'admin.user.role_assigned',
+        context,
+        {
+          actorUserId,
+          targetUserId: userId,
+          entityType: 'User',
+          entityId: userId,
+          metadataSummary: `Role assigned: ${role.name}.`,
+        },
+        transaction,
+      );
     });
 
     return this.getUser(userId);
@@ -313,7 +330,7 @@ export class AdminService {
         await this.assertCanChangeActiveSuperAdmin(userId, transaction);
       }
 
-      await transaction.userRole.updateMany({
+      const result = await transaction.userRole.updateMany({
         where: {
           userId,
           roleId: role.id,
@@ -321,14 +338,20 @@ export class AdminService {
         },
         data: { archivedAt: new Date() },
       });
-    });
-
-    await this.audit.record('admin.user.role_removed', context, {
-      actorUserId,
-      targetUserId: userId,
-      entityType: 'User',
-      entityId: userId,
-      metadataSummary: `Role removed: ${roleName}.`,
+      if (result.count > 0) {
+        await this.audit.record(
+          'admin.user.role_removed',
+          context,
+          {
+            actorUserId,
+            targetUserId: userId,
+            entityType: 'User',
+            entityId: userId,
+            metadataSummary: `Role removed: ${roleName}.`,
+          },
+          transaction,
+        );
+      }
     });
 
     return this.getUser(userId);
@@ -369,6 +392,7 @@ export class AdminService {
         where: { id: userId },
         data: {
           status: input.status,
+          ...(input.status === UserStatus.ACTIVE ? {} : { credentialVersion: { increment: 1 } }),
           archivedAt: input.status === UserStatus.ARCHIVED ? now : user.archivedAt,
         },
       });
@@ -380,14 +404,19 @@ export class AdminService {
           data: { revokedAt: now },
         });
       }
-    });
 
-    await this.audit.record('admin.user.status_updated', context, {
-      actorUserId,
-      targetUserId: userId,
-      entityType: 'User',
-      entityId: userId,
-      metadataSummary: `User status changed to ${input.status}.`,
+      await this.audit.record(
+        'admin.user.status_updated',
+        context,
+        {
+          actorUserId,
+          targetUserId: userId,
+          entityType: 'User',
+          entityId: userId,
+          metadataSummary: `User status changed to ${input.status}.`,
+        },
+        transaction,
+      );
     });
 
     return this.getUser(userId);
@@ -614,6 +643,7 @@ export class AdminService {
       where: {
         userId,
         archivedAt: null,
+        user: { userType: UserType.INTERNAL, status: UserStatus.ACTIVE, archivedAt: null },
         role: { name: roleName, status: RoleStatus.ACTIVE, archivedAt: null },
       },
     });
