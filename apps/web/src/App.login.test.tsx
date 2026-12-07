@@ -81,9 +81,9 @@ describe('Login Page v2', () => {
 
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
     expect(screen.getByText('Welcome, Login Tester')).toBeVisible();
-    const shortcuts = screen.getByRole('region', { name: 'Shortcuts' });
-    expect(shortcuts.querySelector('a[href="/agenda"]')).not.toBeNull();
-    expect(shortcuts.querySelector('a[href="/admin"], a[href="/tasks"]')).toBeNull();
+    const agenda = screen.getByRole('region', { name: 'Your agenda' });
+    expect(agenda.querySelector('a[href="/agenda"]')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: 'Shortcuts' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Account and session')).toBeVisible();
   });
 
@@ -179,7 +179,8 @@ describe('Login Page v2', () => {
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     expect(await screen.findByText('Service available')).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
 
     expect(screen.getByRole('heading', { name: 'Ravi de vous revoir' })).toBeVisible();
     expect(screen.getByLabelText('Adresse e-mail')).toBeVisible();

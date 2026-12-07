@@ -25,9 +25,11 @@ import {
 } from '../navigation/record-deep-links.js';
 import { encodeConsoleHistoryState } from './console-state.js';
 import { AppShell } from '../ui/shell/AppShell.js';
+import { StaffDock } from '../ui/shell/StaffDock.js';
 import { PageShell, PageState } from '../ui/PageSystem.js';
 import { ExecutiveDashboard } from '../ui/shell/ExecutiveDashboard.js';
 import { formatUnreadBadge } from '../messages/index.js';
+import { resolveMessagingAccess } from '../messages/messaging-access.js';
 import { RouteModuleBoundary } from '../navigation/RouteModuleBoundary.js';
 import {
   LazyAccountingPanel,
@@ -78,6 +80,7 @@ interface AuthenticatedWorkspaceProps {
   location: AppLocation;
   onLogout: () => void | Promise<void>;
   onRefreshUser: () => void | Promise<void>;
+  onRetryHealth: () => void;
   refreshUnread: () => void;
   setLocation: Dispatch<SetStateAction<AppLocation>>;
   unreadCount: number;
@@ -114,6 +117,7 @@ export function AuthenticatedWorkspace({
   location,
   onLogout,
   onRefreshUser,
+  onRetryHealth,
   refreshUnread,
   setLocation,
   unreadCount,
@@ -325,7 +329,10 @@ export function AuthenticatedWorkspace({
     [permissions, state],
   );
   const pendingLabel = pendingTab ? t(routeLabels[pendingTab.route]) : undefined;
-  const showConsoleTabs = workspaceTab(route) !== null;
+  const hasStaffDock = user.userType === 'INTERNAL';
+  const messagesInDock = hasStaffDock && resolveMessagingAccess(permissions).view;
+  const hasConsoleSurface = workspaceTab(route) !== null;
+  const showConsoleTabs = hasConsoleSurface && (visibleTabs.length > 1 || Boolean(pendingLabel));
   const recordIntent = useMemo(
     () => recordNavigationIntent(route, location.search),
     [location.search, route],
@@ -501,7 +508,10 @@ export function AuthenticatedWorkspace({
     <AppShell
       apiState={apiState}
       currentRoute={route}
+      messagesInDock={messagesInDock}
       focusMainOnRouteChange={!preserveTabFocus}
+      consoleSurface
+      reserveConsoleSpace={hasConsoleSurface}
       consoleWorkspace={
         showConsoleTabs ? (
           <ConsoleTabBar
@@ -521,6 +531,7 @@ export function AuthenticatedWorkspace({
       }
       notificationCenter={{
         accessToken,
+        includeMessages: !messagesInDock,
         messageUnreadCount: unreadCount,
         onNavigatePath: navigateToPath,
       }}
@@ -537,6 +548,21 @@ export function AuthenticatedWorkspace({
       onLogout={onLogout}
       onNavigate={navigate}
       onRefreshUser={onRefreshUser}
+      onRetryHealth={onRetryHealth}
+      staffTools={
+        hasStaffDock ? (
+          <StaffDock
+            key={user.id}
+            inFullInbox={route === 'messages'}
+            accessToken={accessToken}
+            actorUserId={user.id}
+            onNavigate={navigateToPath}
+            permissions={user.permissions}
+            refreshUnread={refreshUnread}
+            unreadCount={unreadCount}
+          />
+        ) : undefined
+      }
       user={user}
     >
       {/*

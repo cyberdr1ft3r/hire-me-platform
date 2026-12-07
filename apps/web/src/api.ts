@@ -10,6 +10,12 @@ import {
   AdminRoleListResponseSchema,
   AdminSessionListResponseSchema,
   AdminUserDetailResponseSchema,
+  AdminUserActivityResponseSchema,
+  AdminSecurityCapabilitiesSchema,
+  AdminSecurityResponseSchema,
+  type AdminSecurityView,
+  type AdminSecurityQuery,
+  AdminInviteUserRequestSchema,
   AdminUserListResponseSchema,
   CompanyBillingSettingsResponseSchema,
   InvoiceNumberSequenceResponseSchema,
@@ -539,6 +545,60 @@ export async function getAdminUser(
 ): Promise<AdminUserDetailResponse> {
   const response = await adminRequest(accessToken, `/users/${userId}`, {}, apiBaseUrl);
   return AdminUserDetailResponseSchema.parse(await response.json());
+}
+
+export async function getAdminSecurityCapabilities(accessToken: string) {
+  const response = await adminRequest(accessToken, '/security/capabilities');
+  return AdminSecurityCapabilitiesSchema.parse(await response.json());
+}
+
+export async function listAdminSecurityEvents(
+  accessToken: string,
+  view: AdminSecurityView,
+  filters: AdminSecurityQuery,
+) {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) {
+    if (value) params.set(name, value);
+  }
+  const response = await adminRequest(
+    accessToken,
+    '/security/' + view + (params.size ? '?' + params : ''),
+  );
+  return AdminSecurityResponseSchema.parse(await response.json());
+}
+
+export async function listAdminUserActivity(accessToken: string, userId: string) {
+  const response = await adminRequest(
+    accessToken,
+    `/users/${userId}/activity`,
+    {},
+    getApiBaseUrl(),
+  );
+  return AdminUserActivityResponseSchema.parse(await response.json());
+}
+
+export async function inviteAdminUser(accessToken: string, input: unknown) {
+  const response = await adminRequest(
+    accessToken,
+    '/users/invite',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(AdminInviteUserRequestSchema.parse(input)),
+    },
+    getApiBaseUrl(),
+  );
+  return AdminUserDetailResponseSchema.parse(await response.json());
+}
+
+export async function sendAdminCredentialLink(accessToken: string, userId: string) {
+  await adminRequest(
+    accessToken,
+    `/users/${userId}/credential-link`,
+    { method: 'POST' },
+    getApiBaseUrl(),
+  );
 }
 
 export async function createAdminUser(

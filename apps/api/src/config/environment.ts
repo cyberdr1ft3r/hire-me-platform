@@ -20,6 +20,9 @@ const EnvironmentSchema = z.object({
   CLIENT_PORTAL_MAIL_OUTBOX: z.string().min(1).optional(),
   CLIENT_PORTAL_RESEND_API_KEY: z.string().min(1).optional(),
   CLIENT_PORTAL_MAIL_FROM: z.string().min(1).optional(),
+  STAFF_ACCOUNT_MAIL_OUTBOX: z.string().min(1).optional(),
+  STAFF_ACCOUNT_MAIL_FROM: z.string().min(1).optional(),
+  STAFF_ACCOUNT_RESEND_API_KEY: z.string().min(1).optional(),
   DATABASE_URL: z.string().url(),
   INVOICE_ISSUANCE_ENABLED: z
     .enum(['true', 'false'])
@@ -67,6 +70,25 @@ export function loadEnvironment(source: NodeJS.ProcessEnv = process.env): Enviro
       !(environment.CANDIDATE_RESEND_API_KEY && environment.CANDIDATE_MAIL_FROM)
     ) {
       throw new Error('Candidate Portal requires a verification email delivery configuration');
+    }
+  }
+
+  if (environment.STAFF_ACCOUNT_MAIL_OUTBOX && environment.NODE_ENV !== 'test') {
+    throw new Error('Staff account file outbox is restricted to tests');
+  }
+  if (environment.STAFF_ACCOUNT_RESEND_API_KEY || environment.STAFF_ACCOUNT_MAIL_FROM) {
+    const origin = new URL(environment.API_CORS_ORIGIN);
+    if (
+      !environment.STAFF_ACCOUNT_RESEND_API_KEY ||
+      !environment.STAFF_ACCOUNT_MAIL_FROM ||
+      origin.protocol !== 'https:' ||
+      origin.username ||
+      origin.password ||
+      origin.pathname !== '/' ||
+      origin.search ||
+      origin.hash
+    ) {
+      throw new Error('Staff account email requires sender, key, and a trusted HTTPS app origin');
     }
   }
 

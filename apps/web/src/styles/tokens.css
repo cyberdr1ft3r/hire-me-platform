@@ -16,17 +16,30 @@
   --neutral-900: #132528;
   --neutral-950: #0b1719;
 
-  --brand-100: #e1f0f3;
-  --brand-200: #cce4e9;
-  --brand-600: #14758a;
-  --brand-700: #0f5b6d;
-  --brand-800: #0c4d5d;
-  --brand-900: #093f4c;
+  /* Forest identity shared by all HireMe portals. Status colors stay independent. */
+  --brand-mint: #93c3af;
+  --brand-100: #e8f0eb;
+  --brand-200: #d5e5dc;
+  --brand-600: #416c5b;
+  --brand-700: #203632;
+  --brand-800: #1a302a;
+  --brand-900: #142722;
+
+  /* Shared artwork for pale page canvases; keep the content surfaces opaque. */
+  --brand-canvas-wash: color-mix(in srgb, var(--brand-mint) 26%, transparent);
+  --brand-canvas-line: color-mix(in srgb, var(--brand-mint) 30%, transparent);
+  --brand-canvas-pattern:
+    radial-gradient(ellipse 35rem 25rem at 0% 8%, var(--brand-canvas-wash), transparent 100%),
+    radial-gradient(ellipse 35rem 26rem at 100% 96%, var(--brand-canvas-wash), transparent 100%),
+    repeating-radial-gradient(
+      ellipse 33rem 26rem at 106% 100%,
+      transparent 0 21px,
+      var(--brand-canvas-line) 22px,
+      transparent 23px 48px
+    );
 
   --green-100: #e5f4ec;
   --green-700: #17633f;
-  --hire-me-green-100: #e8efe9;
-  --hire-me-green-700: #41554b;
   --amber-100: #fff3cf;
   --amber-800: #744c00;
   --red-100: #fdebed;
@@ -51,6 +64,7 @@
   --color-text-secondary: var(--neutral-600);
   --color-text-muted: var(--neutral-500);
   --color-text-inverse: var(--neutral-0);
+  --color-wordmark: var(--brand-700);
   --color-brand: var(--brand-700);
   --color-brand-hover: var(--brand-800);
   --color-brand-pressed: var(--brand-900);
@@ -80,8 +94,8 @@
   --color-chart-3: var(--chart-violet);
   --color-chart-4: var(--chart-copper);
   --color-chart-5: var(--chart-slate);
-  --color-crm-accent: var(--hire-me-green-700);
-  --color-crm-accent-subtle: var(--hire-me-green-100);
+  --color-crm-accent: var(--brand-600);
+  --color-crm-accent-subtle: var(--brand-100);
 
   --font-family-ui:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -129,6 +143,7 @@
   --focus-ring-width: 0.1875rem;
   --shadow-overlay: 0 1rem 2.5rem rgb(11 23 25 / 18%);
   --shadow-popover: 0 0.5rem 1.5rem rgb(11 23 25 / 14%);
+  --shadow-workspace-panel: 0 0.5625rem 1.25rem -0.4375rem rgb(11 23 25 / 18%);
 
   --motion-fast: 120ms;
   --motion-standard: 180ms;
@@ -151,6 +166,7 @@
   --layout-reading-measure: 72ch;
   --layout-public-max: 45rem;
   --layout-content-max: 73.75rem;
+  --layout-auth-max: 26rem;
   --layout-card-min: 16rem;
   --layout-dialog-max: 36rem;
   --layout-sidebar-width: 15.5rem;
@@ -180,4 +196,24 @@
   --control-height: var(--control-height-public);
   --space-component: var(--space-6);
   --space-control: var(--space-3);
+}
+
+:where(.login-page, .public-site:has(> .public-site__header--plain)) {
+  --color-auth-forest: var(--color-wordmark);
+  --color-auth-mint: var(--brand-mint);
+  --color-auth-on-forest: var(--neutral-0);
+}
+
+/* Light palette for the real staff, public and sign-in shells. */
+:where(.app-shell, .public-site, .login-page):not(
+  :where([data-theme='dark'], [data-theme='dark'] *)
+) {
+  --color-canvas: #faf8ff;
+  --color-surface-subtle: #f4f5fa;
+  --color-border: #e2e8f0;
+  --color-border-strong: #b8c2d1;
+  --color-text: #131b2e;
+  --color-text-secondary: #475569;
+  --color-text-muted: #526174;
+  --color-dashboard-metric: var(--color-brand-subtle);
 }

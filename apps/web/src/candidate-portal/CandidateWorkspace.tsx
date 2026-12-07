@@ -106,7 +106,7 @@ export function CandidateWorkspaceNavigation({
     <>
       <div className="candidate-workspace__navigation">
         <nav className="candidate-workspace__pages" aria-label={copy.navigation}>
-          {(['profile', 'documents', 'applications'] as const).map((item) => (
+          {(['applications', 'profile', 'documents'] as const).map((item) => (
             <a
               key={item}
               href={'/candidate/' + item}
@@ -117,7 +117,7 @@ export function CandidateWorkspaceNavigation({
           ))}
         </nav>
         <div className="candidate-workspace__utilities">
-          <a href="/opportunities">{copy.jobs}</a>
+          {page !== 'applications' ? <a href="/opportunities">{copy.jobs}</a> : null}
           <Button variant="quiet" disabled={busy} onClick={() => void logout()}>
             {copy.signOut}
           </Button>
@@ -475,7 +475,7 @@ function CvUpload({
           {action}
         </Button>
         {onCancel ? (
-          <Button variant="secondary" disabled={disabled} onClick={onCancel}>
+          <Button variant="quiet" disabled={disabled} onClick={onCancel}>
             {copy.cancel}
           </Button>
         ) : null}

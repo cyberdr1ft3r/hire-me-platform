@@ -59,11 +59,12 @@ function requestUrl(input: RequestInfo | URL): string {
   return input instanceof Request ? input.url : input instanceof URL ? input.href : input;
 }
 
-function renderCenter(onNavigatePath = vi.fn()) {
+function renderCenter(onNavigatePath = vi.fn(), includeMessages = true) {
   render(
     <I18nProvider initialLocale="en">
       <NotificationCenter
         accessToken="token"
+        includeMessages={includeMessages}
         messageUnreadCount={1}
         onNavigatePath={onNavigatePath}
         permissions={[
@@ -83,6 +84,23 @@ afterEach(() => {
 });
 
 describe('NotificationCenter', () => {
+  it('only counts and loads non-chat notifications when the dock owns Messages', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      json({
+        notifications: [notification],
+        pageInfo: { hasNextPage: false, page: 1, pageSize: 25, total: 1 },
+      }),
+    );
+    renderCenter(vi.fn(), false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread item' }));
+    expect(await screen.findByRole('link', { name: /Task assigned/ })).toHaveAttribute(
+      'href',
+      '/tasks?task=' + TASK_ID,
+    );
+    expect(fetch.mock.calls.some(([input]) => requestUrl(input).includes('/v1/messages/'))).toBe(
+      false,
+    );
+  });
   it('dismisses on a pointer outside while restoring focus to the bell', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = requestUrl(input);

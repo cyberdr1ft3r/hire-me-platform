@@ -1,17 +1,25 @@
 import { readFile } from 'node:fs/promises';
 
 const css = await readFile('apps/web/src/styles/tokens.css', 'utf8');
-const declarations = new Map(
-  [...css.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]),
-);
+function readDeclarations(rule) {
+  return [...rule.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((match) => [match[1], match[2].trim()]);
+}
 
-function resolveToken(name, seen = new Set()) {
+const base = new Map(readDeclarations(css.match(/:root\s*\{([^}]+)\}/)?.[1] ?? ''));
+const shellRule = css.match(/:where\(\.app-shell,[\s\S]*?\{([^}]+)\}/)?.[1];
+if (!shellRule) throw new Error('Missing light shell palette');
+const palettes = [
+  ['base', base],
+  ['light shells', new Map([...base, ...readDeclarations(shellRule)])],
+];
+
+function resolveToken(declarations, name, seen = new Set()) {
   if (seen.has(name)) throw new Error(`Circular token reference: ${name}`);
   const value = declarations.get(name);
   if (!value) throw new Error(`Missing token: ${name}`);
   const reference = value.match(/^var\(--([\w-]+)\)$/);
   if (!reference) return value;
-  return resolveToken(reference[1], new Set([...seen, name]));
+  return resolveToken(declarations, reference[1], new Set([...seen, name]));
 }
 
 function luminance(hex) {
@@ -41,6 +49,11 @@ const checks = [
   ['brand link text / canvas', 'color-brand', 'color-canvas', 4.5],
   ['brand link text / surface', 'color-brand', 'color-surface', 4.5],
   ['brand button text / brand', 'color-text-inverse', 'color-brand', 4.5],
+  ['brand button text / hover', 'color-text-inverse', 'color-brand-hover', 4.5],
+  ['brand button text / pressed', 'color-text-inverse', 'color-brand-pressed', 4.5],
+  ['brand text / brand tint', 'color-brand', 'color-brand-subtle', 4.5],
+  ['wordmark / surface', 'color-wordmark', 'color-surface', 4.5],
+  ['wordmark accent / surface', 'color-focus', 'color-surface', 4.5],
   ['inverse text / danger', 'color-text-inverse', 'color-danger', 4.5],
   ['inverse text / danger hover', 'color-text-inverse', 'color-danger-hover', 4.5],
   ['inverse text / danger pressed', 'color-text-inverse', 'color-danger-pressed', 4.5],
@@ -70,10 +83,14 @@ const checks = [
 ];
 
 let failed = false;
-for (const [label, foregroundName, backgroundName, minimum] of checks) {
-  const ratio = contrast(resolveToken(foregroundName), resolveToken(backgroundName));
-  console.log(`${label}: ${ratio.toFixed(2)}:1 (minimum ${minimum}:1)`);
-  if (ratio < minimum) failed = true;
+for (const [palette, declarations] of palettes) {
+  for (const [label, foregroundName, backgroundName, minimum] of checks) {
+    const ratio = contrast(
+      resolveToken(declarations, foregroundName),
+      resolveToken(declarations, backgroundName),
+    );
+    console.log(`${palette}: ${label}: ${ratio.toFixed(2)}:1 (minimum ${minimum}:1)`);
+    if (ratio < minimum) failed = true;
+  }
 }
-
 if (failed) process.exitCode = 1;

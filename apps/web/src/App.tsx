@@ -10,6 +10,7 @@ import {
   logout,
   restoreSession,
 } from './api.js';
+import { SignInBrandPanel } from './auth/SignInBrandPanel.js';
 import { subscribeAuthSession } from './auth/authenticated-request.js';
 import { pathToRoute, type InternalRoute } from './navigation/internal-navigation.js';
 import {
@@ -24,6 +25,7 @@ import { RouteModuleBoundary } from './navigation/RouteModuleBoundary.js';
 import { ConsoleProvider } from './console/ConsoleProvider.js';
 import { AuthenticatedWorkspace } from './console/AuthenticatedWorkspace.js';
 import { Button, FieldFrame, InlineMessage } from './ui/index.js';
+import { HireMeWordmark } from './ui/shell/HireMeWordmark.js';
 import { LanguageSelect } from './ui/shell/LanguageSelect.js';
 import {
   LazyPublicOpportunitiesPanel,
@@ -41,6 +43,7 @@ interface AppLocation {
 }
 
 type LoginErrorState = 'invalid-credentials' | 'unavailable';
+const LazyStaffPasswordSetup = lazy(() => import('./auth/StaffPasswordSetup.js'));
 const LazyClientPortal = lazy(() =>
   import('./client-portal/ClientPortal.js').then((module) => ({ default: module.ClientPortal })),
 );
@@ -65,6 +68,13 @@ export function App() {
 
 function AppRoutes() {
   const pathname = window.location.pathname;
+  if (pathname === '/staff/password-setup') {
+    return (
+      <RouteModuleBoundary>
+        <LazyStaffPasswordSetup />
+      </RouteModuleBoundary>
+    );
+  }
   if (pathname === '/client' || pathname.startsWith('/client/')) {
     return (
       <RouteModuleBoundary>
@@ -100,6 +110,7 @@ function AppRoutes() {
 function InternalAppRoutes() {
   const { t } = useI18n();
   const [apiState, setApiState] = useState<ApiState>({ status: 'loading' });
+  const [healthAttempt, setHealthAttempt] = useState(0);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const userIdRef = useRef<string | null>(null);
@@ -144,7 +155,7 @@ function InternalAppRoutes() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [healthAttempt]);
 
   useEffect(() => {
     initializeHistoryIndex();
@@ -285,10 +296,7 @@ function InternalAppRoutes() {
     return (
       <main className="login-page" data-density="public-spacious">
         <header className="login-page__header">
-          <span className="login-wordmark" aria-label="HireMe">
-            <span>Hire</span>
-            <span>Me</span>
-          </span>
+          <HireMeWordmark size="sign-in" />
           <LanguageSelect classPrefix="login-language" />
         </header>
 
@@ -297,14 +305,10 @@ function InternalAppRoutes() {
             <p className="login-page__eyebrow">{t('auth.eyebrow')}</p>
             <h1 id="page-title">{t('auth.title')}</h1>
             <p>{t('auth.subtitle')}</p>
-            <div className="login-page__brand-mark" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </div>
           </section>
 
           <section className="login-card" aria-labelledby="login-heading">
+            <SignInBrandPanel />
             <div className="login-card__heading">
               <p className="login-card__eyebrow">{t('auth.internalAccess')}</p>
               <h2 id="login-heading">{t('auth.heading')}</h2>
@@ -368,14 +372,6 @@ function InternalAppRoutes() {
                   )}
                 </FieldFrame>
 
-                {authError ? (
-                  <InlineMessage announce title={t('auth.failedTitle')} tone="danger">
-                    {authError === 'invalid-credentials'
-                      ? t('auth.invalidCredentials')
-                      : t('auth.unavailable')}
-                  </InlineMessage>
-                ) : null}
-
                 <Button
                   className="login-form__submit"
                   loading={isLoginPending}
@@ -384,6 +380,14 @@ function InternalAppRoutes() {
                 >
                   {t('auth.submit')}
                 </Button>
+
+                {authError ? (
+                  <InlineMessage announce title={t('auth.failedTitle')} tone="danger">
+                    {authError === 'invalid-credentials'
+                      ? t('auth.invalidCredentials')
+                      : t('auth.unavailable')}
+                  </InlineMessage>
+                ) : null}
               </form>
             )}
 
@@ -416,6 +420,7 @@ function InternalAppRoutes() {
         location={location}
         onLogout={handleLogout}
         onRefreshUser={handleRefreshUser}
+        onRetryHealth={() => setHealthAttempt((value) => value + 1)}
         setLocation={setLocation}
         unreadCount={unreadMessages.count ?? 0}
         refreshUnread={unreadMessages.refresh}

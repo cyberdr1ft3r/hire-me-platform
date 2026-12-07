@@ -21,8 +21,8 @@ describe('administration section navigation', () => {
     expect(visibleAdminSections(['users:view'])).toEqual(['users']);
     expect(visibleAdminSections(['permissions:view'])).toEqual(['access']);
     expect(visibleAdminSections(['roles:view', 'billing_settings:view'])).toEqual([
-      'billing',
       'access',
+      'billing',
     ]);
     expect(canAccessAdminSection('users', ['billing_settings:view'])).toBe(false);
   });

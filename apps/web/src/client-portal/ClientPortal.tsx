@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { getApiBaseUrl } from '../api.js';
 import { useI18n } from '../i18n/index.js';
+import { SignInBrandPanel } from '../auth/SignInBrandPanel.js';
 import { PublicSite } from '../public-opportunities/PublicSite.js';
 import { Button, TextArea, TextField } from '../ui/index.js';
 import { clientConfig, clientPortal, ClientPortalError, noResponse } from './api.js';
@@ -46,11 +47,16 @@ export function ClientPortal({ pathname }: { pathname: string }) {
   }, [attempt]);
 
   return (
-    <PublicSite showRolesLink={false}>
+    <PublicSite
+      showRolesLink={false}
+      plainHeader={!dashboard && mode === 'login'}
+      workspaceHome={dashboard ? '/client' : undefined}
+    >
       <section
-        className={`public-page client-portal${dashboard ? ' client-portal--dashboard' : ''}`}
+        className={`public-page client-portal${dashboard ? ' client-portal--dashboard' : mode === 'login' ? ' public-auth' : ''}`}
       >
-        <h1>{dashboard ? copy.portal : copy[mode]}</h1>
+        {!dashboard && mode === 'login' ? <SignInBrandPanel /> : null}
+        {!dashboard || !enabled ? <h1>{dashboard ? copy.portal : copy[mode]}</h1> : null}
         {!dashboard && mode === 'login' ? (
           <p className="public-intro__lead">{copy.signInLead}</p>
         ) : null}
@@ -131,14 +137,22 @@ function ClientAccessForm({ copy, mode }: { copy: ClientCopy; mode: AccessMode }
             autoComplete={completing ? 'new-password' : 'current-password'}
           />
         ) : null}
-        {feedback ? <p role={feedback === 'sent' ? 'status' : 'alert'}>{copy[feedback]}</p> : null}
         <div>
-          <Button type="submit" loading={busy} loadingLabel={copy.waiting}>
+          <Button
+            className={mode === 'login' ? 'login-form__submit' : undefined}
+            type="submit"
+            loading={busy}
+            loadingLabel={copy.waiting}
+          >
             {copy.continue}
           </Button>
         </div>
+        {feedback ? <p role={feedback === 'sent' ? 'status' : 'alert'}>{copy[feedback]}</p> : null}
       </form>
-      <a href={mode === 'login' ? '/client/forgot' : '/client/sign-in'}>
+      <a
+        className={mode === 'login' ? 'public-auth__link' : undefined}
+        href={mode === 'login' ? '/client/forgot' : '/client/sign-in'}
+      >
         {mode === 'login' ? copy.forgot : copy.login}
       </a>
     </>
@@ -147,6 +161,7 @@ function ClientAccessForm({ copy, mode }: { copy: ClientCopy; mode: AccessMode }
 
 function ClientDashboard({ copy, locale }: { copy: ClientCopy; locale: string }) {
   const [dashboard, setDashboard] = useState<ClientPortalDashboard>();
+  const [view, setView] = useState<'requests' | 'shared'>('requests');
   const [feedback, setFeedback] = useState<'error' | 'invalid' | 'changed' | 'saved' | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [selected, setSelected] = useState<ClientDemand>();
@@ -211,6 +226,7 @@ function ClientDashboard({ copy, locale }: { copy: ClientCopy; locale: string })
 
   function open(row?: ClientDemand) {
     if (!closeEditor()) return;
+    setView('requests');
     setEditor(row ? undefined : blank);
     setSelected(row);
     setFeedback(null);
@@ -275,9 +291,14 @@ function ClientDashboard({ copy, locale }: { copy: ClientCopy; locale: string })
     );
   return (
     <>
-      <section aria-label={copy.organization} className="client-portal__organization">
+      <section
+        aria-label={copy.organization}
+        className="client-portal__organization portal-home__hero"
+      >
         <div className="client-portal__organization-details">
-          <h2>{dashboard.organization.name}</h2>
+          <p className="portal-home__eyebrow">{copy.portal}</p>
+          <h1>{dashboard.organization.name}</h1>
+          <p className="portal-home__intro">{copy.requestsIntro}</p>
           <p className="client-portal__organization-meta">
             {[
               dashboard.organization.industry,
@@ -295,233 +316,274 @@ function ClientDashboard({ copy, locale }: { copy: ClientCopy; locale: string })
             </p>
           ) : null}
         </div>
-        <Button
-          variant="secondary"
-          disabled={busy}
-          onClick={() => {
-            if (closeEditor())
-              void action(async () => {
-                await clientPortal('logout', noResponse, { body: {} });
-                window.location.replace('/client/sign-in');
-              });
-          }}
-        >
-          {copy.logout}
-        </Button>
-      </section>
-
-      <div className="client-portal__requests">
-        <section className="client-portal__section client-portal__directory">
-          <h2>{copy.demands}</h2>
-          <div className="client-portal__actions">
-            <Button disabled={busy} onClick={() => open()}>
-              {copy.newDemand}
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() => {
-                if (closeEditor())
-                  void action(async () => {
-                    const next = await clientPortal('dashboard', ClientPortalDashboardSchema);
-                    setDashboard(next);
-                    setEditor(undefined);
-                    setSelected(next.demands.find((row) => row.id === selectedId));
-                  });
-              }}
-            >
-              {copy.refresh}
-            </Button>
-          </div>
-          {dashboard.demands.length ? (
-            <ul className="client-portal__list">
-              {dashboard.demands.map((row) => (
-                <li key={row.id}>
-                  <button
-                    aria-current={selectedId === row.id ? 'true' : undefined}
-                    className="client-portal__record"
-                    type="button"
-                    onClick={() => open(row)}
-                    disabled={busy}
-                  >
-                    <strong>{row.title}</strong>
-                    <span>{copy[row.status]}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p>{copy.noDemands}</p>
-          )}
-          {dashboard.nextCursor ? (
-            <Button
-              variant="secondary"
-              disabled={busy}
-              onClick={() =>
+        <div className="client-portal__actions">
+          <Button disabled={busy} onClick={() => open()}>
+            {copy.newDemand}
+          </Button>
+          <Button
+            variant="quiet"
+            disabled={busy}
+            onClick={() => {
+              if (closeEditor())
                 void action(async () => {
-                  const next = await clientPortal(
-                    'dashboard?cursor=' + dashboard.nextCursor,
-                    ClientPortalDashboardSchema,
-                  );
-                  setDashboard({
-                    ...next,
-                    demands: [
-                      ...dashboard.demands,
-                      ...next.demands.filter(
-                        (row) => !dashboard.demands.some((prior) => prior.id === row.id),
-                      ),
-                    ],
-                  });
-                })
-              }
-            >
-              {copy.more}
-            </Button>
-          ) : null}
-        </section>
-
-        {editor || selected || feedback ? (
-          <section
-            className="client-portal__section client-portal__detail"
-            aria-label={copy.selected}
+                  await clientPortal('logout', noResponse, { body: {} });
+                  window.location.replace('/client/sign-in');
+                });
+            }}
           >
-            {feedback ? (
-              <p role={feedback === 'saved' ? 'status' : 'alert'}>{copy[feedback]}</p>
-            ) : null}
-            {feedback === 'changed' && selected ? (
+            {copy.logout}
+          </Button>
+        </div>
+      </section>
+      <div aria-label={copy.portalSections} role="group" className="portal-home__switcher">
+        {(['requests', 'shared'] as const).map((section) => (
+          <Button
+            key={section}
+            variant="quiet"
+            aria-pressed={view === section}
+            disabled={busy}
+            onClick={() => {
+              if (view === section || !closeEditor()) return;
+              setView(section);
+              setEditor(undefined);
+              setFeedback(null);
+            }}
+          >
+            {section === 'requests' ? copy.demands : copy.available}
+          </Button>
+        ))}
+      </div>
+
+      {view === 'shared' ? (
+        <CandidateCards copy={copy} />
+      ) : (
+        <div className="client-portal__requests">
+          <section className="client-portal__section client-portal__directory">
+            <div className="client-portal__section-heading">
+              <h2>{copy.demands}</h2>
+              <div className="client-portal__actions">
+                <Button
+                  variant="quiet"
+                  disabled={busy}
+                  onClick={() => {
+                    if (closeEditor())
+                      void action(async () => {
+                        const next = await clientPortal('dashboard', ClientPortalDashboardSchema);
+                        setDashboard(next);
+                        setEditor(undefined);
+                        setSelected(next.demands.find((row) => row.id === selectedId));
+                      });
+                  }}
+                >
+                  {copy.refresh}
+                </Button>
+              </div>
+            </div>
+            {dashboard.demands.length ? (
+              <ul className="client-portal__list">
+                {dashboard.demands.map((row) => (
+                  <li key={row.id}>
+                    <button
+                      aria-current={selectedId === row.id ? 'true' : undefined}
+                      className="client-portal__record"
+                      type="button"
+                      onClick={() => open(row)}
+                      disabled={busy}
+                    >
+                      <strong>{row.title}</strong>
+                      <span>{copy[row.status]}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>{copy.noDemands}</p>
+            )}
+            {dashboard.nextCursor ? (
               <Button
+                variant="secondary"
                 disabled={busy}
-                onClick={() => {
-                  if (closeEditor())
-                    void action(async () =>
-                      keep(await clientPortal('demands/' + selected.id, ClientDemandSchema)),
+                onClick={() =>
+                  void action(async () => {
+                    const next = await clientPortal(
+                      'dashboard?cursor=' + dashboard.nextCursor,
+                      ClientPortalDashboardSchema,
                     );
-                }}
+                    setDashboard({
+                      ...next,
+                      demands: [
+                        ...dashboard.demands,
+                        ...next.demands.filter(
+                          (row) => !dashboard.demands.some((prior) => prior.id === row.id),
+                        ),
+                      ],
+                    });
+                  })
+                }
               >
-                {copy.retry}
+                {copy.more}
               </Button>
             ) : null}
-            {editor ? (
-              <form
-                className="public-form client-portal__form"
-                onSubmit={(event) => void save(event)}
-              >
-                <h2 ref={heading} tabIndex={-1}>
-                  {selected ? copy.edit : copy.newDemand}
-                </h2>
-                <TextField
-                  label={copy.title}
-                  value={editor.title}
-                  onChange={(event) => setEditor({ ...editor, title: event.target.value })}
-                  required
-                  minLength={3}
-                  maxLength={180}
-                />
-                <TextArea
-                  label={copy.description}
-                  value={editor.description}
-                  onChange={(event) => setEditor({ ...editor, description: event.target.value })}
-                  required
-                  minLength={10}
-                  maxLength={3000}
-                  rows={5}
-                />
-                <TextField
-                  label={copy.location}
-                  value={editor.location}
-                  onChange={(event) => setEditor({ ...editor, location: event.target.value })}
-                  maxLength={120}
-                />
-                <TextField
-                  label={copy.positions}
-                  type="number"
-                  min={1}
-                  max={100}
-                  value={editor.numberOfPositions || ''}
-                  onChange={(event) =>
-                    setEditor({ ...editor, numberOfPositions: Number(event.target.value) })
-                  }
-                  required
-                />
-                <div className="client-portal__actions">
-                  <Button type="submit" loading={busy} loadingLabel={copy.waiting}>
-                    {copy.saveDraft}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => {
-                      if (closeEditor()) setEditor(undefined);
-                    }}
-                  >
-                    {copy.cancel}
-                  </Button>
-                </div>
-              </form>
-            ) : selected ? (
-              <>
-                <h2 ref={heading} tabIndex={-1}>
-                  {selected.title}
-                </h2>
-                <p className="client-portal__status">{copy[selected.status]}</p>
-                <p className="client-portal__description">{selected.description}</p>
-                <p>
-                  {[selected.location, copy.positions + ' · ' + selected.numberOfPositions]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-                {selected.editable ? (
+          </section>
+
+          {editor || selected || feedback ? (
+            <section
+              className="client-portal__section client-portal__detail"
+              aria-label={copy.selected}
+            >
+              {feedback ? (
+                <p role={feedback === 'saved' ? 'status' : 'alert'}>{copy[feedback]}</p>
+              ) : null}
+              {feedback === 'changed' && selected ? (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    if (closeEditor())
+                      void action(async () =>
+                        keep(await clientPortal('demands/' + selected.id, ClientDemandSchema)),
+                      );
+                  }}
+                >
+                  {copy.retry}
+                </Button>
+              ) : null}
+              {editor ? (
+                <form
+                  className="public-form client-portal__form"
+                  onSubmit={(event) => void save(event)}
+                >
+                  <h2 ref={heading} tabIndex={-1}>
+                    {selected ? copy.edit : copy.newDemand}
+                  </h2>
+                  <TextField
+                    label={copy.title}
+                    value={editor.title}
+                    onChange={(event) => setEditor({ ...editor, title: event.target.value })}
+                    required
+                    minLength={3}
+                    maxLength={180}
+                  />
+                  <TextArea
+                    label={copy.description}
+                    value={editor.description}
+                    onChange={(event) => setEditor({ ...editor, description: event.target.value })}
+                    required
+                    minLength={10}
+                    maxLength={3000}
+                    rows={5}
+                  />
+                  <TextField
+                    label={copy.location}
+                    value={editor.location}
+                    onChange={(event) => setEditor({ ...editor, location: event.target.value })}
+                    maxLength={120}
+                  />
+                  <TextField
+                    label={copy.positions}
+                    type="number"
+                    min={1}
+                    max={100}
+                    value={editor.numberOfPositions || ''}
+                    onChange={(event) =>
+                      setEditor({ ...editor, numberOfPositions: Number(event.target.value) })
+                    }
+                    required
+                  />
                   <div className="client-portal__actions">
-                    <Button
-                      variant="secondary"
-                      disabled={busy}
-                      onClick={() =>
-                        setEditor({
-                          title: selected.title,
-                          description: selected.description,
-                          location: selected.location,
-                          numberOfPositions: selected.numberOfPositions,
-                        })
-                      }
-                    >
-                      {copy.edit}
+                    <Button type="submit" loading={busy} loadingLabel={copy.waiting}>
+                      {copy.saveDraft}
                     </Button>
                     <Button
+                      variant="quiet"
                       disabled={busy}
-                      onClick={() =>
-                        void action(async () =>
-                          keep(
-                            await clientPortal(
-                              'demands/' + selected.id + '/submit',
-                              ClientDemandSchema,
-                              { body: { revision: selected.revision } },
-                            ),
-                          ),
-                        )
-                      }
+                      onClick={() => {
+                        if (closeEditor()) setEditor(undefined);
+                      }}
                     >
-                      {copy.submit}
+                      {copy.cancel}
                     </Button>
                   </div>
-                ) : null}
-                {selected.status === 'CONVERTED' ? (
-                  <CandidateCards key={selected.id} copy={copy} demandId={selected.id} />
-                ) : null}
-                <h3>{copy.history}</h3>
-                <ol className="client-portal__history">
-                  {selected.history.map((entry, i) => (
-                    <li key={entry.createdAt + i}>
-                      {date.format(new Date(entry.createdAt))} · {copy[entry.status]}
-                      {entry.reason ? ' · ' + copy[entry.reason] : ''}
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : null}
-          </section>
-        ) : null}
-      </div>
-      <CandidateCards copy={copy} />
+                </form>
+              ) : selected ? (
+                <>
+                  <div className="client-portal__section-heading">
+                    <h2 ref={heading} tabIndex={-1}>
+                      {selected.title}
+                    </h2>
+                    {selected.editable ? (
+                      <Button
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          setEditor({
+                            title: selected.title,
+                            description: selected.description,
+                            location: selected.location,
+                            numberOfPositions: selected.numberOfPositions,
+                          })
+                        }
+                      >
+                        {copy.edit}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="portal-home__metadata">
+                    <span className="portal-home__badge">{copy[selected.status]}</span>
+                    <span>
+                      {copy.updated}:{' '}
+                      <time dateTime={selected.updatedAt}>
+                        {date.format(new Date(selected.updatedAt))}
+                      </time>
+                    </span>
+                  </div>
+                  <p className="client-portal__description">{selected.description}</p>
+                  <p>
+                    {[selected.location, copy.positions + ' · ' + selected.numberOfPositions]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                  {selected.editable ? (
+                    <div className="client-portal__actions">
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          void action(async () =>
+                            keep(
+                              await clientPortal(
+                                'demands/' + selected.id + '/submit',
+                                ClientDemandSchema,
+                                { body: { revision: selected.revision } },
+                              ),
+                            ),
+                          )
+                        }
+                      >
+                        {copy.submit}
+                      </Button>
+                    </div>
+                  ) : null}
+                  {selected.status === 'CONVERTED' ? (
+                    <CandidateCards key={selected.id} copy={copy} demandId={selected.id} />
+                  ) : null}
+                  <h3>{copy.history}</h3>
+                  <ol className="client-portal__history">
+                    {selected.history.map((entry, i) => (
+                      <li key={entry.createdAt + i}>
+                        {date.format(new Date(entry.createdAt))} · {copy[entry.status]}
+                        {entry.reason ? ' · ' + copy[entry.reason] : ''}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
+            </section>
+          ) : (
+            <div className="portal-home__panel portal-home__hint">
+              {dashboard.demands.length ? copy.chooseRequest : copy.firstRequest}
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -574,7 +636,9 @@ function CandidateCards({ copy, demandId }: { copy: ClientCopy; demandId?: strin
   }
 
   return (
-    <section className="client-portal__section client-portal__publications">
+    <section
+      className={`client-portal__section client-portal__publications${demandId ? '' : ' portal-home__panel'}`}
+    >
       <h2>{demandId ? copy.shortlist : copy.available}</h2>
       <p className="client-portal__scope">{demandId ? copy.shortlistScope : copy.availableScope}</p>
       {failed ? (
@@ -593,7 +657,7 @@ function CandidateCards({ copy, demandId }: { copy: ClientCopy; demandId?: strin
       ) : !items ? (
         <p role="status">{copy.waiting}</p>
       ) : !items.publications.length ? (
-        <p>{copy.noCards}</p>
+        <p>{demandId ? copy.noCards : copy.sharedEmpty}</p>
       ) : (
         <ul className="client-portal__cards">
           {items.publications.map((card) => (

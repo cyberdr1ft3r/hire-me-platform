@@ -90,7 +90,7 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
     const dashboard = heading(page, 'Executive dashboard');
     await dashboard.waitFor();
     const interviews = page.getByRole('region', { name: 'Your upcoming interviews' });
-    await interviews.getByText('No matching records.').waitFor();
+    await interviews.getByText('No interviews scheduled in the next 7 days.').waitFor();
     const future = new Date(Date.now() + 2 * 86_400_000).toISOString();
     const clientResponse = await request(token, '/v1/clients', 'POST', {
       name: `Executive client ${run}`,
@@ -232,7 +232,7 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
     assert.equal((await restored).status(), 201);
     await dashboard.waitFor();
     const snapshot = page.getByRole('region', { name: 'Recruitment snapshot' });
-    await snapshot.getByText('This information could not be loaded.').waitFor();
+    await snapshot.getByText('The recruitment snapshot couldn’t be loaded.').waitFor();
     await page.getByRole('link', { name: task, exact: true }).waitFor();
     await page.unroute(summaryPath);
     await button(snapshot, 'Try again').click();
@@ -303,9 +303,9 @@ test('executive-dashboard: real widgets, retry, language, drilldown and restrict
     await heading(page, 'Dashboard').waitFor();
     assert.equal(await heading(page, 'Executive dashboard').count(), 0);
     await page.getByText('Welcome, QA dashboard guest').waitFor();
-    const shortcuts = page.getByRole('region', { name: 'Shortcuts' });
-    await shortcuts.locator('a[href="/agenda"]').waitFor();
-    assert.equal(await shortcuts.locator('a[href="/admin"], a[href="/tasks"]').count(), 0);
+    const agenda = page.getByRole('region', { name: 'Your agenda' });
+    await agenda.locator('a[href="/agenda"]').waitFor();
+    assert.equal(await page.getByRole('region', { name: 'Shortcuts' }).count(), 0);
     assert.deepEqual(requests, []);
     assert.equal((await request(token, '/v1/reporting/recruitment/summary')).status, 403);
     await page.screenshot({ path: path.join(evidence, 'executive-dashboard-restricted.png') });
@@ -1303,8 +1303,8 @@ test('record-permissions: nine roles agree on candidate and administration acces
           ['/admin', '/v1/admin/billing-settings', billing],
         ]) {
           assert.equal((await request(token, endpoint)).status, allowed ? 200 : 403, endpoint);
-          if (route === '/admin' && (await button(page, 'More').isVisible()))
-            await button(page, 'More').click();
+          if (route === '/admin' && (await button(page, 'More workspaces').isVisible()))
+            await button(page, 'More workspaces').click();
           assert.equal((await nav(page, route).count()) > 0, allowed, route);
           if (!allowed) {
             if (role === 'EMPLOYEE' && route === '/admin') {
@@ -1732,7 +1732,7 @@ test('client, mission recruitment, linked task, and mobile workspace', async () 
     const token = await login(page);
     const open = async (route) => {
       const link = nav(page, route);
-      if (!(await link.isVisible())) await button(page, 'More').click();
+      if (!(await link.isVisible())) await button(page, 'More workspaces').click();
       await link.click();
     };
     const clientName = `QA Client ${run}`;
@@ -1854,7 +1854,7 @@ test('reporting CSV and read-only module navigation', async () => {
     // All routes here are real application views, using the same signed-in session.
     const navigate = async (route) => {
       const link = nav(page, route);
-      if (!(await link.isVisible())) await button(page, 'More').click();
+      if (!(await link.isVisible())) await button(page, 'More workspaces').click();
       await link.click();
     };
     await navigate('/reporting');

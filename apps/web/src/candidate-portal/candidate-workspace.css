@@ -100,3 +100,43 @@
 .candidate-workspace__receipt dd {
   margin: 0 0 0.5rem;
 }
+
+.candidate-workspace .candidate-workspace__navigation {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-medium);
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+.candidate-workspace__empty,
+.candidate-workspace__application {
+  display: grid;
+  gap: var(--space-3);
+}
+.candidate-workspace__empty h2,
+.candidate-workspace__application :where(h2, p),
+.candidate-workspace__empty p {
+  margin: 0;
+}
+.candidate-workspace__empty p,
+.candidate-workspace__application p {
+  color: var(--color-text-secondary);
+}
+.candidate-workspace__application-title {
+  justify-content: space-between;
+  align-items: start;
+}
+.candidate-workspace__application h2 {
+  color: var(--color-text);
+  font-size: var(--font-size-5);
+}
+.candidate-workspace__applications {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--space-3);
+}
+.candidate-workspace__settings {
+  width: min(100%, 58rem);
+}

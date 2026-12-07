@@ -50,7 +50,12 @@ export class AuthService {
       input.password,
     );
 
-    if (!user || user.status !== 'ACTIVE' || user.archivedAt || !passwordMatches) {
+    if (
+      !user?.passwordCredential ||
+      user.status !== 'ACTIVE' ||
+      user.archivedAt ||
+      !passwordMatches
+    ) {
       await this.audit.record('auth.login.failed', context, {
         targetUserId: user?.id,
         metadataSummary: 'Generic login failure.',
@@ -58,7 +63,7 @@ export class AuthService {
       throw new AuthenticationFailedException();
     }
 
-    const result = await this.createTokenPair(user.id, context);
+    const result = await this.createTokenPair(user.id, context, user.credentialVersion);
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -99,9 +104,20 @@ export class AuthService {
     const nextRefreshToken = this.tokens.createRefreshToken();
     const nextRefreshTokenHash = this.tokens.hashRefreshToken(nextRefreshToken);
     const nextRefreshTokenExpiresAt = this.tokens.getRefreshExpiresAt();
-    const access = this.tokens.createAccessToken(existing.userId);
+    const access = this.tokens.createAccessToken(existing.userId, existing.user.credentialVersion);
 
     const consumed = await this.prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT id FROM "User" WHERE id = ${existing.userId}::uuid FOR UPDATE`;
+      const user = await transaction.user.findFirst({
+        where: {
+          id: existing.userId,
+          status: 'ACTIVE',
+          archivedAt: null,
+          credentialVersion: existing.user.credentialVersion,
+        },
+        select: { id: true },
+      });
+      if (!user) return false;
       const consumeResult = await transaction.refreshSession.updateMany({
         where: {
           id: existing.id,
@@ -158,6 +174,7 @@ export class AuthService {
         id: existing.user.id,
         displayName: existing.user.displayName,
         email: existing.user.email,
+        userType: existing.user.userType,
         permissions,
       },
     };
@@ -205,28 +222,45 @@ export class AuthService {
         id: user.id,
         displayName: user.displayName,
         email: user.email,
+        userType: user.userType,
         permissions,
       },
     };
   }
 
-  async createTokenPair(userId: string, context: RequestContext): Promise<AuthTokens> {
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
-    const access = this.tokens.createAccessToken(userId);
+  async createTokenPair(
+    userId: string,
+    context: RequestContext,
+    verifiedVersion?: number,
+  ): Promise<AuthTokens> {
     const refreshToken = this.tokens.createRefreshToken();
     const refreshTokenExpiresAt = this.tokens.getRefreshExpiresAt();
     const sessionFamilyId = this.tokens.createSessionFamilyId();
 
-    await this.prisma.refreshSession.create({
-      data: {
-        userId,
-        tokenHash: this.tokens.hashRefreshToken(refreshToken),
-        sessionFamilyId,
-        expiresAt: refreshTokenExpiresAt,
-        userAgentHash: this.hashMetadata(context.userAgent),
-        ipAddressHash: this.hashMetadata(context.ipAddress),
-      },
+    const user = await this.prisma.$transaction(async (transaction) => {
+      await transaction.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+      const eligible = await transaction.user.findFirst({
+        where: {
+          id: userId,
+          status: 'ACTIVE',
+          archivedAt: null,
+          credentialVersion: verifiedVersion,
+        },
+      });
+      if (!eligible) throw new AuthenticationFailedException();
+      await transaction.refreshSession.create({
+        data: {
+          userId,
+          tokenHash: this.tokens.hashRefreshToken(refreshToken),
+          sessionFamilyId,
+          expiresAt: refreshTokenExpiresAt,
+          userAgentHash: this.hashMetadata(context.userAgent),
+          ipAddressHash: this.hashMetadata(context.ipAddress),
+        },
+      });
+      return eligible;
     });
+    const access = this.tokens.createAccessToken(userId, user.credentialVersion);
 
     const permissions = await this.permissions.getEffectivePermissionCodes(userId);
 
@@ -239,6 +273,7 @@ export class AuthService {
         id: user.id,
         displayName: user.displayName,
         email: user.email,
+        userType: user.userType,
         permissions,
       },
     };

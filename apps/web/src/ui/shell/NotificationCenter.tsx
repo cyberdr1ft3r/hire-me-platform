@@ -19,6 +19,7 @@ type LoadState<T> =
 export interface NotificationCenterProps {
   accessToken: string;
   messageUnreadCount: number | null;
+  includeMessages?: boolean;
   onNavigatePath: (path: string) => void;
   permissions: readonly string[];
 }
@@ -59,7 +60,8 @@ export function NotificationCenter(props: NotificationCenterProps) {
   const { formatDateTime, locale, t } = useI18n();
   const canViewNotifications = props.permissions.includes('notifications:view_own');
   const canUpdateNotifications = props.permissions.includes('notifications:update_own');
-  const canViewMessages = props.permissions.includes('messages:view');
+  const canViewMessages =
+    props.includeMessages !== false && props.permissions.includes('messages:view');
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [notifications, setNotifications] = useState<LoadState<Notification[]>>({ status: 'idle' });
@@ -211,7 +213,8 @@ export function NotificationCenter(props: NotificationCenterProps) {
     }
   }
 
-  const combinedUnread = (notificationUnread ?? 0) + (props.messageUnreadCount ?? 0);
+  const combinedUnread =
+    (notificationUnread ?? 0) + (canViewMessages ? (props.messageUnreadCount ?? 0) : 0);
   const allItems = useMemo(() => {
     const notificationItems =
       notifications.status === 'ready'
@@ -222,7 +225,7 @@ export function NotificationCenter(props: NotificationCenterProps) {
           }))
         : [];
     const messageItems =
-      conversations.status === 'ready'
+      canViewMessages && conversations.status === 'ready'
         ? conversations.data.map((item) => ({
             createdAt: item.lastMessageAt ?? item.createdAt,
             item,
@@ -232,7 +235,7 @@ export function NotificationCenter(props: NotificationCenterProps) {
     return [...notificationItems, ...messageItems].sort(
       (left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt),
     );
-  }, [conversations, notifications]);
+  }, [canViewMessages, conversations, notifications]);
   const loading = notifications.status === 'loading' || conversations.status === 'loading';
   const failed = notifications.status === 'error' || conversations.status === 'error';
 

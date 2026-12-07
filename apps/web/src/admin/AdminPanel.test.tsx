@@ -32,6 +32,7 @@ function json(body: unknown, status = 200): Promise<Response> {
 function mockAdminApi() {
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
+    if (url.endsWith('/v1/admin/security/capabilities')) return json({ canView: false });
     if (url.includes('/v1/admin/roles')) return json({ roles: [] });
     if (url.includes('/v1/admin/permissions')) return json({ permissions: [] });
     if (url.includes('/v1/admin/users?')) {
@@ -102,12 +103,17 @@ describe('AdminPanel unsaved input (Issue #228 B0′)', () => {
   });
 
   it('keeps the directory usable when a detail fails and retries the selected account', async () => {
-    const adminFetch = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    let firstDetail = true;
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = input instanceof Request ? input.url : input.toString();
       if (url.includes('/v1/admin/users?')) {
         return json({ users: [userSummary], pagination: { page: 1, pageSize: 20, total: 1 } });
       }
-      if (adminFetch.mock.calls.length === 2) return json({}, 503);
+      if (url.endsWith('/v1/admin/security/capabilities')) return json({ canView: false });
+      if (firstDetail) {
+        firstDetail = false;
+        return json({}, 503);
+      }
       return json({ user: { ...userSummary, sessions: [] } });
     });
     render(

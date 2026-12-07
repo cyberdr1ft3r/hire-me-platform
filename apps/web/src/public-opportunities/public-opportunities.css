@@ -36,13 +36,13 @@
   padding: var(--space-2) var(--space-3);
   position: fixed;
   top: var(--space-3);
-  transform: translateY(calc(-100% - var(--space-4)));
+  clip-path: inset(50%);
   z-index: 4;
 }
 
 .public-site__skip-link:focus {
   color: var(--color-text-inverse);
-  transform: translateY(0);
+  clip-path: none;
 }
 
 /* --- Header ------------------------------------------------------------ */
@@ -52,6 +52,11 @@
   background: var(--color-surface);
   border-block-end: var(--border-width) solid var(--color-border);
   padding-inline: var(--space-page-x);
+}
+
+.public-site__header--plain {
+  background: transparent;
+  border-block-end: 0;
 }
 
 .public-site__bar {
@@ -79,53 +84,9 @@
   color: var(--color-text);
 }
 
-.public-site__brand-mark {
-  align-items: center;
-  background: var(--color-brand);
-  border-radius: var(--radius-small);
-  color: var(--color-text-inverse);
-  display: inline-flex;
-  flex: 0 0 auto;
-  font-size: var(--font-size-3);
-  font-weight: var(--font-weight-bold);
-  height: var(--space-8);
-  justify-content: center;
-  width: var(--space-8);
-}
-
-.public-site__brand-text {
-  align-items: baseline;
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-  font-size: var(--font-size-4);
-  line-height: var(--line-height-tight);
-}
-
-.public-site__brand-text span {
+.public-site__brand-subtitle {
   color: var(--color-text-secondary);
   font-size: var(--font-size-3);
-}
-
-.public-site__language {
-  align-items: center;
-  display: flex;
-  gap: var(--space-2);
-}
-
-.public-site__language-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-3);
-}
-
-.public-site__language-select {
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-small);
-  color: var(--color-text);
-  font-size: var(--font-size-3);
-  min-height: var(--hit-target-min);
-  padding-inline: var(--space-3);
 }
 
 /* --- Page frame -------------------------------------------------------- */
@@ -821,7 +782,7 @@
  * stays in the brand link's accessible name; only its visible text folds.
  */
 @media (max-width: 27rem) {
-  .public-site__brand-text span {
+  .public-site__brand-subtitle {
     clip-path: inset(50%);
     height: var(--border-width);
     overflow: hidden;

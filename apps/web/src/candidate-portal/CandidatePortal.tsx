@@ -6,6 +6,7 @@ import {
 } from '@hire-me/contracts';
 
 import { useI18n } from '../i18n/index.js';
+import { SignInBrandPanel } from '../auth/SignInBrandPanel.js';
 import { PublicSite } from '../public-opportunities/PublicSite.js';
 import { Button, TextField } from '../ui/index.js';
 import {
@@ -46,6 +47,12 @@ const labels = {
     back: 'Back to sign in',
     logout: 'Sign out',
     empty: 'You have no applications yet.',
+    workspace: 'Candidate workspace',
+    track: 'Follow the roles you’ve applied for and see where each application stands.',
+    emptyHelp: 'Find a role you’d like to apply for. Your applications will appear here.',
+    appliedOn: 'Applied on',
+    receivedHelp: 'Your application has been submitted. No action is needed right now.',
+    reviewHelp: 'The recruitment team is reviewing your application.',
     jobs: 'Browse jobs',
     more: 'Load more',
     retry: 'Try again',
@@ -75,6 +82,12 @@ const labels = {
     back: 'Retour à la connexion',
     logout: 'Se déconnecter',
     empty: 'Vous n’avez encore aucune candidature.',
+    workspace: 'Espace candidat',
+    track: 'Suivez les postes auxquels vous avez postulé et l’avancement de vos candidatures.',
+    emptyHelp: 'Trouvez un poste qui vous intéresse. Vos candidatures apparaîtront ici.',
+    appliedOn: 'Candidature envoyée le',
+    receivedHelp: 'Votre candidature a été envoyée. Aucune action n’est requise pour le moment.',
+    reviewHelp: 'L’équipe de recrutement étudie votre candidature.',
     jobs: 'Voir les offres',
     more: 'Afficher plus',
     retry: 'Réessayer',
@@ -85,6 +98,7 @@ const labels = {
 };
 
 const routes = {
+  '/candidate/': 'applications',
   '/candidate/sign-in': 'login',
   '/candidate/sign-up': 'signup',
   '/candidate/forgot': 'forgot',
@@ -122,13 +136,34 @@ export function CandidatePortal({ pathname }: { pathname: string }) {
   }, []);
 
   return (
-    <PublicSite>
-      <section className="public-page public-apply">
-        <h1>{mode === 'profile' || mode === 'documents' ? workspace[mode] : copy[mode]}</h1>
+    <PublicSite
+      plainHeader={mode === 'login'}
+      workspaceHome={account ? '/candidate/applications' : undefined}
+      showRolesLink={!account}
+    >
+      <section
+        className={
+          mode === 'login'
+            ? 'public-page public-auth'
+            : account
+              ? 'portal-home candidate-workspace'
+              : 'public-page public-apply'
+        }
+      >
+        {mode === 'login' ? <SignInBrandPanel /> : null}
+        {account ? (
+          <header className="portal-home__hero">
+            <p className="portal-home__eyebrow">{copy.workspace}</p>
+            <h1>{mode === 'applications' ? copy.applications : workspace[mode]}</h1>
+            {mode === 'applications' ? <p className="portal-home__intro">{copy.track}</p> : null}
+          </header>
+        ) : (
+          <h1>{copy[mode]}</h1>
+        )}
         {mode === 'login' ? <p className="public-intro__lead">{copy.signInLead}</p> : null}
         {account && config?.enabled ? (
           <CandidateWorkspaceNavigation copy={workspace} page={mode} />
-        ) : !account ? (
+        ) : !account && mode !== 'login' ? (
           <nav aria-label={copy.applications}>
             <a href="/opportunities">{copy.jobs}</a>
           </nav>
@@ -140,12 +175,21 @@ export function CandidatePortal({ pathname }: { pathname: string }) {
         ) : mode === 'applications' ? (
           <Applications copy={copy} locale={locale} />
         ) : mode === 'profile' ? (
-          <CandidateProfilePage copy={workspace} />
+          <div className="portal-home__panel candidate-workspace__settings">
+            <CandidateProfilePage copy={workspace} />
+          </div>
         ) : mode === 'documents' ? (
-          <CandidateDocumentsPage copy={workspace} locale={locale} />
+          <div className="portal-home__panel candidate-workspace__settings">
+            <CandidateDocumentsPage copy={workspace} locale={locale} />
+          </div>
         ) : (
           <SignIn mode={mode} copy={copy} locale={locale} clientId={config.googleClientId} />
         )}
+        {mode === 'login' ? (
+          <a className="public-auth__link" href="/opportunities">
+            {copy.jobs}
+          </a>
+        ) : null}
       </section>
     </PublicSite>
   );
@@ -237,10 +281,15 @@ function SignIn({
             maxLength={128}
           />
         ) : null}
-        {feedback ? <p role={feedback === 'sent' ? 'status' : 'alert'}>{copy[feedback]}</p> : null}
-        <Button type="submit" loading={busy} loadingLabel={copy.working}>
+        <Button
+          className={mode === 'login' ? 'login-form__submit' : undefined}
+          type="submit"
+          loading={busy}
+          loadingLabel={copy.working}
+        >
           {copy.continue}
         </Button>
+        {feedback ? <p role={feedback === 'sent' ? 'status' : 'alert'}>{copy[feedback]}</p> : null}
       </form>
       {(mode === 'login' || mode === 'signup') && clientId ? (
         <CandidateGoogleButton
@@ -250,7 +299,10 @@ function SignIn({
           onError={onGoogleError}
         />
       ) : null}
-      <nav className="public-form__stack" aria-label={copy.login}>
+      <nav
+        className={mode === 'login' ? 'public-auth__links' : 'public-form__stack'}
+        aria-label={copy.login}
+      >
         {mode === 'login' ? (
           <>
             <a href={'/candidate/sign-up' + query}>{copy.signup}</a>
@@ -327,22 +379,63 @@ function Applications({ copy, locale }: { copy: Copy; locale: 'en' | 'fr' }) {
           <p role="status">{copy.working}</p>
         )
       ) : items.length === 0 ? (
-        <p>{copy.empty}</p>
+        <section className="portal-home__panel candidate-workspace__empty" aria-label={copy.empty}>
+          <h2>{copy.empty}</h2>
+          <p>{copy.emptyHelp}</p>
+          <div className="portal-home__actions">
+            <a
+              className="ui-button ui-button--primary ui-button--standard portal-home__button-link"
+              href="/opportunities"
+            >
+              {copy.jobs}
+            </a>
+            <a
+              className="ui-button ui-button--secondary ui-button--standard portal-home__button-link"
+              href="/candidate/profile"
+            >
+              {workspaceCopy[locale].profile}
+            </a>
+            <a
+              className="ui-button ui-button--quiet ui-button--standard portal-home__button-link"
+              href="/candidate/documents"
+            >
+              {workspaceCopy[locale].documents}
+            </a>
+          </div>
+        </section>
       ) : (
-        <ul className="public-list__rows">
-          {items.map((item) => (
-            <li className="public-list__row" key={item.id}>
-              <article className="public-list__item">
-                <h2>{item.title}</h2>
-                <p>
-                  {copy[item.status]} ·{' '}
-                  <time dateTime={item.submittedAt}>{date.format(new Date(item.submittedAt))}</time>
-                </p>
-                <CandidateSubmittedDetails copy={workspaceCopy[locale]} id={item.id} />
-              </article>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="portal-home__actions">
+            <a
+              className="ui-button ui-button--primary ui-button--standard portal-home__button-link"
+              href="/opportunities"
+            >
+              {copy.jobs}
+            </a>
+          </div>
+          <ul className="candidate-workspace__applications">
+            {items.map((item) => (
+              <li className="portal-home__panel" key={item.id}>
+                <article className="candidate-workspace__application">
+                  <div className="portal-home__metadata candidate-workspace__application-title">
+                    <h2>{item.title}</h2>
+                    <span className="portal-home__badge">{copy[item.status]}</span>
+                  </div>
+                  <p>
+                    {copy.appliedOn}{' '}
+                    <time dateTime={item.submittedAt}>
+                      {date.format(new Date(item.submittedAt))}
+                    </time>
+                  </p>
+                  {item.status !== 'CLOSED' ? (
+                    <p>{item.status === 'RECEIVED' ? copy.receivedHelp : copy.reviewHelp}</p>
+                  ) : null}
+                  <CandidateSubmittedDetails copy={workspaceCopy[locale]} id={item.id} />
+                </article>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {next ? (
         <Button disabled={busy} onClick={() => void loadMore()}>

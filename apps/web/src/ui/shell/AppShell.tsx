@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -10,6 +11,7 @@ import type { AuthenticatedUser } from '@hire-me/contracts';
 import { useI18n } from '../../i18n/index.js';
 import { routeToPath, type InternalRoute } from '../../navigation/internal-navigation.js';
 import { Button } from '../Button.js';
+import { HireMeWordmark } from './HireMeWordmark.js';
 import { LanguageSelect } from './LanguageSelect.js';
 import { NotificationCenter, type NotificationCenterProps } from './NotificationCenter.js';
 import { ShellIcon } from './ShellIcon.js';
@@ -30,7 +32,11 @@ export interface NavigationBadge {
 interface AppShellProps {
   apiState: ShellApiState;
   children: ReactNode;
+  staffTools?: ReactNode;
+  messagesInDock?: boolean;
   consoleWorkspace?: ReactNode;
+  consoleSurface?: boolean;
+  reserveConsoleSpace?: boolean;
   currentRoute: InternalRoute;
   focusMainOnRouteChange?: boolean;
   navigationBadges?: Partial<Record<InternalRoute, NavigationBadge>>;
@@ -38,6 +44,7 @@ interface AppShellProps {
   onLogout: () => void | Promise<void>;
   onNavigate: (route: InternalRoute) => void;
   onRefreshUser: () => void | Promise<void>;
+  onRetryHealth?: () => void;
   user: AuthenticatedUser;
 }
 const mobileNavigationQuery = '(max-width: 56.25rem)';
@@ -70,7 +77,11 @@ function isMobileNavigation(): boolean {
 export function AppShell({
   apiState,
   children,
+  staffTools,
+  messagesInDock = false,
   consoleWorkspace,
+  consoleSurface = Boolean(consoleWorkspace),
+  reserveConsoleSpace = consoleSurface,
   currentRoute,
   focusMainOnRouteChange = true,
   navigationBadges,
@@ -78,6 +89,7 @@ export function AppShell({
   onLogout,
   onNavigate,
   onRefreshUser,
+  onRetryHealth,
   user,
 }: AppShellProps) {
   const { t } = useI18n();
@@ -89,8 +101,14 @@ export function AppShell({
   const mainRef = useRef<HTMLElement>(null);
   const accountRef = useRef<HTMLDetailsElement>(null);
   const moreRef = useRef<HTMLLIElement>(null);
+  const morePanelRef = useRef<HTMLDivElement>(null);
   const previousRouteRef = useRef(currentRoute);
-  const domains = visibleShellDomains(user.permissions);
+  const domains = visibleShellDomains(user.permissions)
+    .map((domain) => ({
+      ...domain,
+      items: domain.items.filter((item) => !messagesInDock || item.route !== 'messages'),
+    }))
+    .filter((domain) => domain.items.length > 0);
   const availableItems = domains.flatMap((domain) => domain.items);
   const primaryItems = primaryRoutes.flatMap((route) => {
     const item = availableItems.find((candidate) => candidate.route === route);
@@ -147,6 +165,30 @@ export function AppShell({
     return () => document.removeEventListener('pointerdown', outside);
   }, []);
 
+  useLayoutEffect(() => {
+    if (!moreOpen || mobile) return;
+    const trigger = moreRef.current?.querySelector('button');
+    const panel = morePanelRef.current;
+    if (!trigger || !panel) return;
+    const placePanel = () => {
+      const anchor = trigger.getBoundingClientRect();
+      const gutter = 8;
+      // Keep the panel anchored to its trigger, including after a resize or nav scroll.
+      const left = Math.max(
+        gutter,
+        Math.min(anchor.left, document.documentElement.clientWidth - panel.offsetWidth - gutter),
+      );
+      panel.style.left = `${left}px`;
+    };
+    placePanel();
+    window.addEventListener('resize', placePanel);
+    window.addEventListener('scroll', placePanel, true);
+    return () => {
+      window.removeEventListener('resize', placePanel);
+      window.removeEventListener('scroll', placePanel, true);
+    };
+  }, [moreOpen, mobile]);
+
   function closeNavigation(restoreFocus = true): void {
     setNavigationOpen(false);
     if (restoreFocus) window.setTimeout(() => triggerRef.current?.focus(), 0);
@@ -195,12 +237,20 @@ export function AppShell({
       : apiState.status === 'ready'
         ? t('shell.api.healthy')
         : t('shell.api.unavailable');
+  const showDiagnostics =
+    currentRoute === 'admin' && availableItems.some((item) => item.route === 'admin');
   const health = (
     <div className="app-shell__health" data-api-status={apiState.status}>
       <span aria-hidden="true" className="app-shell__health-dot" />
       <span>{apiLabel}</span>
     </div>
   );
+  const initials = (user.displayName.trim() || user.email)
+    .split(/\s+/u)
+    .slice(0, 2)
+    .map((word) => Array.from(word)[0])
+    .join('')
+    .toLocaleUpperCase();
   const session = (
     <div className="app-shell__session">
       <div className="app-shell__identity">
@@ -220,7 +270,9 @@ export function AppShell({
   function links(domain: ShellDomain) {
     return (
       <section className="app-shell__nav-group" key={domain.id}>
-        <p className="app-shell__nav-label">{t(domain.labelKey)}</p>
+        {!domain.items.some((item) => t(item.labelKey) === t(domain.labelKey)) ? (
+          <p className="app-shell__nav-label">{t(domain.labelKey)}</p>
+        ) : null}
         <ul>
           {domain.items.map((item) => {
             const badge = navigationBadges?.[item.route];
@@ -252,8 +304,9 @@ export function AppShell({
   return (
     <div
       className="app-shell"
-      data-console-workspace={consoleWorkspace ? 'true' : undefined}
+      data-console-workspace={consoleSurface ? 'true' : undefined}
       data-density="internal-compact"
+      data-floating-tools={staffTools ? 'true' : undefined}
       data-layout={workspaceLayoutForRoute(currentRoute, mobile)}
     >
       <a className="app-shell__skip-link" href="#main-content">
@@ -283,23 +336,22 @@ export function AppShell({
           role="dialog"
         >
           <div className="app-shell__brand">
-            <strong>HireMe</strong>
-            <Button
-              aria-label={t('shell.navigation.closeNavigation')}
-              onClick={() => closeNavigation()}
-              variant="quiet"
-            >
-              <ShellIcon name="close" />
-            </Button>
+            <HireMeWordmark />
+            <div className="app-shell__brand-actions">
+              <Button
+                aria-label={t('shell.navigation.closeNavigation')}
+                onClick={() => closeNavigation()}
+                variant="quiet"
+              >
+                <ShellIcon name="close" />
+              </Button>
+              <LanguageSelect key={String(navigationOpen)} />
+            </div>
           </div>
           <nav aria-label={t('shell.navigation.primaryRegion')} className="app-shell__navigation">
             {domains.map(links)}
           </nav>
-          <footer className="app-shell__mobile-session">
-            {health}
-            <LanguageSelect />
-            {session}
-          </footer>
+          <footer className="app-shell__mobile-session">{session}</footer>
         </aside>
       ) : null}
       <div className="app-shell__workspace" inert={mobile && navigationOpen ? true : undefined}>
@@ -319,46 +371,32 @@ export function AppShell({
                 <ShellIcon name="menu" />
               </button>
             ) : null}
-            <span aria-hidden="true" className="app-shell__brand-mark">
-              H
-            </span>
-            <strong className="app-shell__brand-name">HireMe</strong>
-            <span
-              aria-label={t('shell.applicationLabel')}
-              className="app-shell__application-context"
-            >
-              <span aria-hidden="true" className="app-shell__application-icon" />
-              {t('shell.application')}
-            </span>
+            <HireMeWordmark />
           </div>
           <div className="app-shell__utilities">
-            {notificationCenter ? (
-              <NotificationCenter {...notificationCenter} permissions={user.permissions} />
-            ) : null}
-            <div className="app-shell__health-wrapper">{health}</div>
-            {!mobile ? (
-              <>
-                <LanguageSelect />
-                <details
-                  className="app-shell__account"
-                  ref={accountRef}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape' && accountRef.current) {
-                      accountRef.current.open = false;
-                      accountRef.current.querySelector('summary')?.focus();
-                    }
-                  }}
-                >
-                  <summary
-                    aria-label={t('shell.session.account')}
-                    title={t('shell.session.account')}
-                  >
-                    <ShellIcon name="account" />
-                  </summary>
-                  {session}
-                </details>
-              </>
-            ) : null}
+            {!mobile ? <LanguageSelect /> : null}
+            <div className="app-shell__account-tools">
+              {notificationCenter ? (
+                <NotificationCenter {...notificationCenter} permissions={user.permissions} />
+              ) : null}
+              <details
+                className="app-shell__account"
+                ref={accountRef}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape' && accountRef.current?.open) {
+                    accountRef.current.open = false;
+                    accountRef.current.querySelector('summary')?.focus();
+                  }
+                }}
+              >
+                <summary aria-label={t('shell.session.account')} title={t('shell.session.account')}>
+                  <span aria-hidden="true" className="app-shell__avatar">
+                    {initials}
+                  </span>
+                </summary>
+                {mobile && navigationOpen ? null : session}
+              </details>
+            </div>
           </div>
         </header>
         {!mobile ? (
@@ -395,7 +433,7 @@ export function AppShell({
                     onClick={() => setMoreOpen((open) => !open)}
                     type="button"
                   >
-                    {t('shell.navigation.more')}
+                    {t('shell.navigation.moreDestinations')}
                     <span aria-hidden="true" className="app-shell__more-chevron" />
                   </button>
                   {moreOpen ? (
@@ -403,10 +441,13 @@ export function AppShell({
                       aria-label={t('shell.navigation.moreDestinations')}
                       className="app-shell__more-panel"
                       id="app-shell-more-destinations"
+                      ref={morePanelRef}
                     >
                       {moreDomains.map((domain) => (
                         <section className="app-shell__more-group" key={domain.id}>
-                          <h2>{t(domain.labelKey)}</h2>
+                          {!domain.items.some((item) => t(item.labelKey) === t(domain.labelKey)) ? (
+                            <h2>{t(domain.labelKey)}</h2>
+                          ) : null}
                           <ul>
                             {domain.items.map((item) => (
                               <li key={item.route}>
@@ -433,9 +474,25 @@ export function AppShell({
             </ul>
           </nav>
         ) : null}
-        {consoleWorkspace ? (
-          <div className="app-shell__console-workspace">{consoleWorkspace}</div>
+        {consoleWorkspace || (!mobile && reserveConsoleSpace) ? (
+          <div
+            aria-hidden={consoleWorkspace ? undefined : true}
+            className="app-shell__console-workspace"
+          >
+            {consoleWorkspace}
+          </div>
         ) : null}
+        {apiState.status === 'error' ? (
+          <div className="app-shell__connection-notice">
+            <span role="alert">{t('shell.api.connectionFailed')}</span>
+            {onRetryHealth ? (
+              <Button onClick={onRetryHealth} size="compact" variant="secondary">
+                {t('common.actions.retry')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {showDiagnostics ? health : null}
         <main
           className="app-shell__main"
           id="main-content"
@@ -444,9 +501,10 @@ export function AppShell({
           tabIndex={-1}
         >
           <div className="app-shell__content" data-route={routeToPath(currentRoute)}>
-            {consoleWorkspace ? <div className="app-shell__surface">{children}</div> : children}
+            {consoleSurface ? <div className="app-shell__surface">{children}</div> : children}
           </div>
         </main>
+        {staffTools}
       </div>
     </div>
   );

@@ -14,11 +14,13 @@ import {
   removeAdminRole,
   revokeAdminSession,
   revokeAllAdminSessions,
+  sendAdminCredentialLink,
   updateAdminUserStatus,
 } from '../api.js';
 import { useI18n, type PlainMessageKey } from '../i18n/index.js';
 import { Button, Drawer, InlineMessage, PageState, Select, StatusBadge } from '../ui/index.js';
 import { PermissionGroups } from './AccessPermissionGroups.js';
+import { UserActivity } from './UserActivity.js';
 import { adminStatusTone, formatAdminRoleName } from './role-labels.js';
 
 export const userStatusLabels = {
@@ -37,7 +39,8 @@ type UserAction =
   | { kind: 'assign' }
   | { kind: 'remove'; role: AdminRoleName }
   | { kind: 'revoke'; session: AdminRefreshSessionSummary; position: number }
-  | { kind: 'revokeAll' };
+  | { kind: 'revokeAll' }
+  | { kind: 'credentialLink' };
 
 const statusActions: Record<AdminUserStatus, PlainMessageKey> = {
   ACTIVE: 'admin.users.actions.reactivate',
@@ -50,6 +53,7 @@ const actionLabels = {
   remove: 'admin.users.actions.removeRole',
   revoke: 'admin.users.sessions.revoke',
   revokeAll: 'admin.users.sessions.revokeAll',
+  credentialLink: 'admin.staffLinks.send',
 } as const;
 
 export function UserDetails({
@@ -67,6 +71,10 @@ export function UserDetails({
   const [action, setAction] = useState<UserAction | null>(null);
   const accountHeading = useRef<HTMLHeadingElement>(null);
   const canManageStatus = permissions.includes('users:status:manage');
+  const canSendLink =
+    permissions.includes('users:update') &&
+    permissions.includes('users:roles:manage') &&
+    user.status === 'ACTIVE';
   const canManageRoles = permissions.includes('users:roles:manage');
   const canAssign = canManageRoles && permissions.includes('roles:view');
   const canRevoke = permissions.includes('users:sessions:revoke');
@@ -104,6 +112,11 @@ export function UserDetails({
             </dd>
           </div>
         </dl>
+        {canSendLink ? (
+          <Button variant="secondary" onClick={() => setAction({ kind: 'credentialLink' })}>
+            {t('admin.staffLinks.send')}
+          </Button>
+        ) : null}
         {canManageStatus && user.status !== 'ARCHIVED' ? (
           <div
             className="admin-users__actions"
@@ -211,6 +224,7 @@ export function UserDetails({
           <p>{t('admin.users.sessions.empty')}</p>
         )}
       </section>
+      <UserActivity key={user.id} accessToken={accessToken} user={user} />
       {action ? (
         <AccountActionDrawer
           accessToken={accessToken}
@@ -238,6 +252,10 @@ export function actionFailure(error: unknown): PlainMessageKey {
       case 'UNSAFE_SELF_DEMOTION':
       case 'UNSAFE_SELF_STATUS_CHANGE':
         return 'admin.users.feedback.selfLockout';
+      case 'STAFF_MAIL_UNAVAILABLE':
+        return 'admin.staffLinks.mailUnavailable';
+      case 'STAFF_LINK_RECENT':
+        return 'admin.staffLinks.recent';
       case 'ROLE_PERMISSION_SCOPE_EXCEEDED':
         return 'admin.users.feedback.roleScope';
       case 'ARCHIVED_USER_REACTIVATION_BLOCKED':
@@ -278,6 +296,8 @@ function AccountActionDrawer({
   );
   const description = (() => {
     switch (action.kind) {
+      case 'credentialLink':
+        return t('admin.staffLinks.confirm', { email: user.email });
       case 'status':
         if (action.status === 'ACTIVE') return t('admin.users.confirm.reactivate', { name });
         if (action.status === 'SUSPENDED') return t('admin.users.confirm.suspend', { name });
@@ -325,6 +345,11 @@ function AccountActionDrawer({
     setFailure(null);
     try {
       switch (action.kind) {
+        case 'credentialLink': {
+          await sendAdminCredentialLink(accessToken, user.id);
+          onSaved({ ...user }, 'admin.staffLinks.sent');
+          break;
+        }
         case 'status': {
           const result = await updateAdminUserStatus(accessToken, user.id, {
             status: action.status,

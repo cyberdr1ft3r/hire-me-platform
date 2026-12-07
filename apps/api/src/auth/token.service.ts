@@ -9,6 +9,7 @@ type AccessTokenPayload = {
   sub: string;
   typ: typeof ACCESS_TOKEN_PURPOSE;
   iat: number;
+  cv?: number;
   exp: number;
 };
 
@@ -16,12 +17,13 @@ type AccessTokenPayload = {
 export class TokenService {
   private readonly environment = loadEnvironment();
 
-  createAccessToken(userId: string): { token: string; expiresAt: Date } {
+  createAccessToken(userId: string, credentialVersion = 0): { token: string; expiresAt: Date } {
     const issuedAt = Math.floor(Date.now() / 1000);
     const expiresAtSeconds = issuedAt + this.environment.ACCESS_TOKEN_TTL_SECONDS;
     const payload: AccessTokenPayload = {
       sub: userId,
       typ: ACCESS_TOKEN_PURPOSE,
+      cv: credentialVersion,
       iat: issuedAt,
       exp: expiresAtSeconds,
     };

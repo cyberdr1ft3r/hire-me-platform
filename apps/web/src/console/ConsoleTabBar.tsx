@@ -64,6 +64,7 @@ export function ConsoleTabBar({
   const { t } = useI18n();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
+  const barRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const desktopTriggerRef = useRef<HTMLButtonElement>(null);
@@ -73,14 +74,23 @@ export function ConsoleTabBar({
 
   useEffect(() => {
     const list = listRef.current;
-    if (!list) return;
-    const measure = () => setHasOverflow(list.scrollWidth > list.clientWidth + 1);
+    const bar = barRef.current;
+    if (!list || !bar) return;
+    const measure = () => {
+      // Measure against the whole row so the overflow controls cannot keep themselves visible.
+      const first = list.firstElementChild?.getBoundingClientRect();
+      const last = list.lastElementChild?.getBoundingClientRect();
+      const width =
+        first && last ? Math.max(first.right, last.right) - Math.min(first.left, last.left) : 0;
+      setHasOverflow(width > bar.clientWidth + 1);
+    };
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
-    observer.observe(list);
+    observer.observe(bar);
+    for (const tab of list.children) observer.observe(tab);
     return () => observer.disconnect();
-  }, [visibleTabs.length]);
+  }, [visibleTabs]);
 
   useEffect(() => {
     if (!isDialogOpen) return;
@@ -96,7 +106,10 @@ export function ConsoleTabBar({
           window.matchMedia('(max-width: 56.1875rem)').matches
             ? mobileTriggerRef.current
             : desktopTriggerRef.current;
-        trigger?.focus();
+        const current = listRef.current?.querySelector<HTMLButtonElement>(
+          '[role="tab"][tabindex="0"]',
+        );
+        (trigger ?? current)?.focus();
       }, 0);
     };
   }, [isDialogOpen]);
@@ -173,7 +186,7 @@ export function ConsoleTabBar({
 
   return (
     <>
-      <div className="console-tabs" data-testid="console-tabs">
+      <div className="console-tabs" data-testid="console-tabs" ref={barRef}>
         <div
           aria-label={t('consoleTabs.openTabs')}
           className="console-tabs__list"
@@ -214,6 +227,19 @@ export function ConsoleTabBar({
                     ) : null}
                   </span>
                 </button>
+                {tab.id !== 'ws:home' ? (
+                  <button
+                    aria-label={t('consoleTabs.closeTab', { title })}
+                    className="console-tabs__close console-tabs__close-inline"
+                    onClick={() => {
+                      tabRefs.current.get(state.active)?.focus();
+                      onClose(tab.id);
+                    }}
+                    type="button"
+                  >
+                    <span aria-hidden="true">×</span>
+                  </button>
+                ) : null}
               </div>
             );
           })}
@@ -238,16 +264,18 @@ export function ConsoleTabBar({
             </button>
           </div>
         ) : null}
-        <button
-          aria-haspopup="dialog"
-          aria-expanded={isDialogOpen}
-          className="console-tabs__more"
-          onClick={() => setDialogOpen(true)}
-          ref={desktopTriggerRef}
-          type="button"
-        >
-          {t('consoleTabs.more')}
-        </button>
+        {hasOverflow ? (
+          <button
+            aria-haspopup="dialog"
+            aria-expanded={isDialogOpen}
+            className="console-tabs__more"
+            onClick={() => setDialogOpen(true)}
+            ref={desktopTriggerRef}
+            type="button"
+          >
+            {t('consoleTabs.more')}
+          </button>
+        ) : null}
         <button
           aria-haspopup="dialog"
           aria-expanded={isDialogOpen}

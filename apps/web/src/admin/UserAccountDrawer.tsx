@@ -1,11 +1,12 @@
 import {
   AdminCreateUserRequestSchema,
+  AdminInviteUserRequestSchema,
   AdminUpdateUserRequestSchema,
   type AdminUserDetail,
 } from '@hire-me/contracts';
 import { useId, useRef, useState, type FormEvent } from 'react';
 
-import { AdminRequestError, createAdminUser, updateAdminUser } from '../api.js';
+import { AdminRequestError, createAdminUser, inviteAdminUser, updateAdminUser } from '../api.js';
 import { useI18n, type PlainMessageKey } from '../i18n/index.js';
 import { CreationDrawer, InlineMessage, TextField } from '../ui/index.js';
 
@@ -38,12 +39,17 @@ export function UserAccountDrawer({
   const [locale, setLocale] = useState(initialLocale);
   const [email, setEmail] = useState('');
   const [hasPassword, setHasPassword] = useState(false);
+  const [invite, setInvite] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<PlainMessageKey | null>(null);
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const dirty =
-    displayName !== initialName || locale !== initialLocale || email !== '' || hasPassword;
+    displayName !== initialName ||
+    locale !== initialLocale ||
+    email !== '' ||
+    hasPassword ||
+    invite;
 
   function clearError(field: Field) {
     setErrors((current) => ({ ...current, [field]: undefined }));
@@ -74,7 +80,8 @@ export function UserAccountDrawer({
       initialPassword,
     });
     const update = AdminUpdateUserRequestSchema.safeParse(profile);
-    const validation = user ? update : creation;
+    const invitation = AdminInviteUserRequestSchema.safeParse({ ...profile, email: email.trim() });
+    const validation = user ? update : invite ? invitation : creation;
     if (!validation.success) {
       const next: Errors = {};
       for (const issue of validation.error.issues) {
@@ -94,6 +101,9 @@ export function UserAccountDrawer({
       if (user && update.success) {
         const response = await updateAdminUser(accessToken, user.id, update.data);
         onSaved(response.user, 'admin.users.feedback.updated');
+      } else if (invite && invitation.success) {
+        const response = await inviteAdminUser(accessToken, invitation.data);
+        onSaved(response.user, 'admin.activity.invitationSent');
       } else if (creation.success) {
         const response = await createAdminUser(accessToken, creation.data);
         form.reset();
@@ -103,6 +113,10 @@ export function UserAccountDrawer({
       const code = error instanceof AdminRequestError ? error.code : null;
       if (code === 'USER_EMAIL_ALREADY_EXISTS') {
         showErrors(form, { email: 'admin.users.validation.duplicateEmail' });
+      } else if (code === 'STAFF_MAIL_UNAVAILABLE') {
+        setFailure('admin.staffLinks.mailUnavailable');
+      } else if (code === 'STAFF_INVITE_UNDELIVERED') {
+        setFailure('admin.staffLinks.inviteUndelivered');
       } else if (code === 'INITIAL_PASSWORD_POLICY_FAILED') {
         showErrors(form, { initialPassword: 'admin.users.validation.passwordPolicy' });
       } else {
@@ -131,7 +145,13 @@ export function UserAccountDrawer({
       }
       formId={formId}
       onClose={onClose}
-      submitLabel={t(user ? 'common.actions.save' : 'admin.users.create.submit')}
+      submitLabel={t(
+        user
+          ? 'common.actions.save'
+          : invite
+            ? 'admin.staffLinks.invite'
+            : 'admin.users.create.submit',
+      )}
       submitting={pending}
       title={
         user
@@ -196,6 +216,21 @@ export function UserAccountDrawer({
           <option value="fr">{t('admin.users.languages.fr')}</option>
         </datalist>
         {!user ? (
+          <label className="admin-users__invite-option">
+            <input
+              type="checkbox"
+              checked={invite}
+              disabled={pending}
+              onChange={(event) => {
+                setInvite(event.currentTarget.checked);
+                setHasPassword(false);
+                clearError('initialPassword');
+              }}
+            />
+            {t('admin.staffLinks.emailInstead')}
+          </label>
+        ) : null}
+        {!user && !invite ? (
           <TextField
             autoComplete="new-password"
             error={errors.initialPassword ? t(errors.initialPassword) : undefined}

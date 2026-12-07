@@ -3,10 +3,7 @@ import { REPORTING_VIEW_REQUIRED_PERMISSIONS } from '@hire-me/contracts';
 
 import { getReportingDrilldown, getReportingSummary, listAgenda, listTasks } from '../../api.js';
 import { useI18n } from '../../i18n/index.js';
-import {
-  canAccessInternalRoute,
-  visibleInternalNavigation,
-} from '../../navigation/internal-navigation.js';
+import { canAccessInternalRoute } from '../../navigation/internal-navigation.js';
 import { missionDeepLink } from '../../navigation/record-deep-links.js';
 import { isPipelineState, pipelineStateLabelKey } from '../../reporting/reporting-labels.js';
 import { Button } from '../Button.js';
@@ -50,11 +47,13 @@ function DashboardWidget<T>({
   token,
   load,
   title,
+  errorTitle,
   children,
 }: {
   token: string;
   load: (token: string) => Promise<T>;
   title: string;
+  errorTitle: string;
   children: (value: T) => ReactNode;
 }) {
   const { t } = useI18n();
@@ -84,7 +83,7 @@ function DashboardWidget<T>({
       ) : visible.error ? (
         <PageState
           kind="error"
-          title={t('executiveDashboard.error')}
+          title={errorTitle}
           action={
             <Button
               variant="secondary"
@@ -124,7 +123,6 @@ export function ExecutiveDashboard({
       {label}
     </a>
   );
-  const empty = <p>{t('executiveDashboard.empty')}</p>;
   const metric = (label: string, value: number) => (
     <div key={label}>
       <dt>{label}</dt>
@@ -137,17 +135,9 @@ export function ExecutiveDashboard({
     permissions.includes(permission),
   );
   const canSeeTasks = canAccessInternalRoute('tasks', permissions);
-  const canSeeInterviews =
-    permissions.includes('interviews:view') && canAccessInternalRoute('agenda', permissions);
-  const shortcuts = visibleInternalNavigation(permissions)
-    .flatMap(({ items }) => items)
-    .filter(
-      ({ route }) =>
-        route !== 'home' &&
-        !(route === 'agenda' && canSeeInterviews) &&
-        !(route === 'tasks' && canSeeTasks) &&
-        !(route === 'reporting' && canReport),
-    );
+  const canOpenAgenda = canAccessInternalRoute('agenda', permissions);
+  const canSeeInterviews = canOpenAgenda && permissions.includes('interviews:view');
+  const hasPersonalWidgets = canOpenAgenda || canSeeTasks;
   return (
     <PageShell className="executive-dashboard">
       <PageHeader
@@ -155,97 +145,98 @@ export function ExecutiveDashboard({
         description={t('executiveDashboard.welcome', { name: displayName })}
       />
       <div className="executive-dashboard__grid">
-        <div className="executive-dashboard__column">
-          {canSeeInterviews ? (
-            <DashboardWidget
-              token={accessToken}
-              load={loadInterviews}
-              title={t('executiveDashboard.interviews')}
-            >
-              {(items) => (
-                <>
-                  <p>{t('executiveDashboard.interviewHint')}</p>
-                  {items.length ? (
-                    <ul className="executive-dashboard__list">
-                      {items.map((item) => (
-                        <li key={item.id}>
-                          {canOpenMissions && item.deepLink.startsWith('/missions?')
-                            ? link(item.deepLink, t('executiveDashboard.interview'))
-                            : t('executiveDashboard.interview')}
-                          {item.startAt ? (
-                            <time dateTime={item.startAt}>
-                              {formatDate(item.startAt, {
-                                dateStyle: 'medium',
-                                timeStyle: 'short',
-                                timeZone: item.timezone,
-                              })}
-                            </time>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    empty
-                  )}
-                  {link('/agenda', t('executiveDashboard.agenda'))}
-                </>
-              )}
-            </DashboardWidget>
-          ) : null}
-          {canSeeTasks ? (
-            <DashboardWidget
-              token={accessToken}
-              load={loadTasks}
-              title={t('executiveDashboard.attention')}
-            >
-              {({ overdue, dueSoon }) => (
-                <>
-                  {(
-                    [
-                      ['overdueTasks', overdue],
-                      ['dueSoonTasks', dueSoon],
-                    ] as const
-                  ).map(([key, rows]) => (
-                    <div key={key}>
-                      <h3>{t(`executiveDashboard.${key}`)}</h3>
-                      {rows.length ? (
-                        <ul className="executive-dashboard__list">
-                          {rows.map((row) => (
-                            <li key={row.id}>
-                              {link(`/tasks?task=${row.id}`, row.title)}
-                              {row.dueAt ? (
-                                <time dateTime={row.dueAt}>{date(row.dueAt)}</time>
-                              ) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        empty
-                      )}
-                    </div>
-                  ))}
-                  {link('/tasks', t('executiveDashboard.tasks'))}
-                </>
-              )}
-            </DashboardWidget>
-          ) : null}
-          {shortcuts.length > 0 ? (
-            <section className="executive-dashboard__widget" aria-labelledby="dashboard-shortcuts">
-              <h2 id="dashboard-shortcuts">{t('executiveDashboard.shortcuts')}</h2>
-              <ul className="executive-dashboard__shortcuts">
-                {shortcuts.map(({ path, labelKey }) => (
-                  <li key={path}>{link(path, t(labelKey))}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-        </div>
+        {hasPersonalWidgets ? (
+          <div className="executive-dashboard__column">
+            {canSeeInterviews ? (
+              <DashboardWidget
+                token={accessToken}
+                load={loadInterviews}
+                title={t('executiveDashboard.interviews')}
+                errorTitle={t('executiveDashboard.interviewsError')}
+              >
+                {(items) => (
+                  <>
+                    <p>{t('executiveDashboard.interviewHint')}</p>
+                    {items.length ? (
+                      <ul className="executive-dashboard__list">
+                        {items.map((item) => (
+                          <li key={item.id}>
+                            {canOpenMissions && item.deepLink.startsWith('/missions?')
+                              ? link(item.deepLink, t('executiveDashboard.interview'))
+                              : t('executiveDashboard.interview')}
+                            {item.startAt ? (
+                              <time dateTime={item.startAt}>
+                                {formatDate(item.startAt, {
+                                  dateStyle: 'medium',
+                                  timeStyle: 'short',
+                                  timeZone: item.timezone,
+                                })}
+                              </time>
+                            ) : null}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>{t('executiveDashboard.emptyInterviews')}</p>
+                    )}
+                    {link('/agenda', t('executiveDashboard.agenda'))}
+                  </>
+                )}
+              </DashboardWidget>
+            ) : canOpenAgenda ? (
+              <section className="executive-dashboard__widget" aria-labelledby="dashboard-agenda">
+                <h2 id="dashboard-agenda">{t('executiveDashboard.today')}</h2>
+                {link('/agenda', t('executiveDashboard.agenda'))}
+              </section>
+            ) : null}
+            {canSeeTasks ? (
+              <DashboardWidget
+                token={accessToken}
+                load={loadTasks}
+                title={t('executiveDashboard.attention')}
+                errorTitle={t('executiveDashboard.tasksError')}
+              >
+                {({ overdue, dueSoon }) => (
+                  <>
+                    {(
+                      [
+                        ['overdueTasks', overdue, 'emptyOverdue'],
+                        ['dueSoonTasks', dueSoon, 'emptyDueSoon'],
+                      ] as const
+                    ).map(([key, rows, emptyKey]) => (
+                      <div key={key}>
+                        <h3>{t(`executiveDashboard.${key}`)}</h3>
+                        {rows.length ? (
+                          <ul className="executive-dashboard__list">
+                            {rows.map((row) => (
+                              <li key={row.id}>
+                                {link(`/tasks?task=${row.id}`, row.title)}
+                                {row.dueAt ? (
+                                  <time dateTime={row.dueAt}>{date(row.dueAt)}</time>
+                                ) : null}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>{t(`executiveDashboard.${emptyKey}`)}</p>
+                        )}
+                      </div>
+                    ))}
+                    {link('/tasks', t('executiveDashboard.tasks'))}
+                  </>
+                )}
+              </DashboardWidget>
+            ) : null}
+          </div>
+        ) : null}
+        {!hasPersonalWidgets && !canReport ? <p>{t('executiveDashboard.useNavigation')}</p> : null}
         {canReport ? (
           <div className="executive-dashboard__column">
             <DashboardWidget
               token={accessToken}
               load={loadSummary}
               title={t('executiveDashboard.pulse')}
+              errorTitle={t('executiveDashboard.summaryError')}
             >
               {(summary) => (
                 <>
@@ -277,7 +268,7 @@ export function ExecutiveDashboard({
                       )}
                     </dl>
                   ) : (
-                    empty
+                    <p>{t('executiveDashboard.emptyPipeline')}</p>
                   )}
                   <h3>{t('executiveDashboard.bottlenecks')}</h3>
                   <dl className="executive-dashboard__metrics">
@@ -298,7 +289,7 @@ export function ExecutiveDashboard({
                       ))}
                     </ul>
                   ) : (
-                    empty
+                    <p>{t('executiveDashboard.emptyDeadlines')}</p>
                   )}
                   {canAccessInternalRoute('reporting', permissions)
                     ? link('/reporting', t('executiveDashboard.report'))
@@ -310,6 +301,7 @@ export function ExecutiveDashboard({
               token={accessToken}
               load={loadActivity}
               title={t('executiveDashboard.activity')}
+              errorTitle={t('executiveDashboard.activityError')}
             >
               {(rows) => {
                 const entries = rows.map((row) => ({
@@ -349,7 +341,7 @@ export function ExecutiveDashboard({
                         })}
                       </ul>
                     ) : (
-                      empty
+                      <p>{t('executiveDashboard.emptyActivity')}</p>
                     )}
                   </>
                 );

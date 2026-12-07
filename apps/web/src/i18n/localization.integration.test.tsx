@@ -74,8 +74,9 @@ function stubBrowserLanguage(language: string): () => void {
   };
 }
 
-function languageSelect(): HTMLElement {
-  return screen.getByLabelText(/^(Language|Langue)$/);
+function switchLanguage(name: string): void {
+  fireEvent.click(screen.getByRole('button', { name: /^(Language|Langue)$/ }));
+  fireEvent.click(screen.getByRole('button', { name }));
 }
 
 let restoreLanguage: (() => void) | undefined;
@@ -143,9 +144,9 @@ describe('switching language in the shell', () => {
     render(<App />);
 
     await screen.findByRole('link', { name: 'Home' });
-    expect(screen.getByText('API healthy')).toBeVisible();
+    expect(screen.queryByText('API healthy')).not.toBeInTheDocument();
 
-    fireEvent.change(languageSelect(), { target: { value: 'fr' } });
+    switchLanguage('Français');
 
     expect(await screen.findByRole('link', { name: 'Accueil' })).toBeVisible();
     expect(
@@ -158,7 +159,7 @@ describe('switching language in the shell', () => {
         name: 'Candidats',
       }),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: /^Plus$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Autres espaces de travail$/ }));
     expect(
       within(screen.getByRole('navigation', { name: 'Navigation principale' })).getByRole('link', {
         name: 'Rapports',
@@ -177,7 +178,7 @@ describe('switching language in the shell', () => {
     fireEvent.click(screen.getByLabelText('Compte et session'));
     expect(screen.getByRole('button', { name: 'Se déconnecter' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Actualiser le profil' })).toBeVisible();
-    expect(screen.getByText('API opérationnelle')).toBeVisible();
+    expect(screen.queryByText('API opérationnelle')).not.toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Aller au contenu principal' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Tableau de bord', level: 1 })).toBeVisible();
@@ -192,7 +193,7 @@ describe('switching language in the shell', () => {
     render(<App />);
 
     await screen.findByRole('link', { name: 'Accueil' });
-    fireEvent.change(languageSelect(), { target: { value: 'en' } });
+    switchLanguage('English');
 
     expect(await screen.findByRole('link', { name: 'Home' })).toBeVisible();
     fireEvent.click(screen.getByLabelText('Account and session'));
@@ -213,7 +214,7 @@ describe('switching language in the shell', () => {
       .filter((href): href is string => href !== null && href !== '#main-content');
     expect(window.location.pathname).toBe('/');
 
-    fireEvent.change(languageSelect(), { target: { value: 'fr' } });
+    switchLanguage('Français');
     await screen.findByRole('link', { name: 'Accueil' });
 
     const after = screen
@@ -236,9 +237,9 @@ describe('switching language in the shell', () => {
     await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(0));
     const callsBefore = fetchSpy.mock.calls.length;
 
-    fireEvent.change(languageSelect(), { target: { value: 'fr' } });
+    switchLanguage('Français');
     await screen.findByRole('link', { name: 'Accueil' });
-    fireEvent.change(languageSelect(), { target: { value: 'en' } });
+    switchLanguage('English');
     await screen.findByRole('link', { name: 'Home' });
 
     expect(fetchSpy.mock.calls.length).toBe(callsBefore);
@@ -250,7 +251,7 @@ describe('switching language in the shell', () => {
     render(<App />);
 
     await screen.findByRole('link', { name: 'Home' });
-    fireEvent.change(languageSelect(), { target: { value: 'fr' } });
+    switchLanguage('Français');
     fireEvent.click(screen.getByLabelText('Compte et session'));
     fireEvent.click(await screen.findByRole('button', { name: 'Se déconnecter' }));
 

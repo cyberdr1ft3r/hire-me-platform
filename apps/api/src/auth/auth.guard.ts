@@ -32,7 +32,7 @@ export class AuthGuard implements CanActivate {
       const payload = this.tokens.verifyAccessToken(value.slice('Bearer '.length));
       const user = await this.findCurrentlyEligibleUser(payload.sub);
 
-      if (!user) {
+      if (!user || user.credentialVersion !== (payload.cv ?? 0)) {
         throw new Error('Ineligible user');
       }
 

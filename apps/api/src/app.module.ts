@@ -12,6 +12,7 @@ import { DocumentGenerationModule } from './document-generation/document-generat
 import { DocumentSigningModule } from './document-signing/document-signing.module.js';
 import { DocumentsModule } from './documents/documents.module.js';
 import { HealthController } from './health/health.controller.js';
+import { JournalModule } from './journal/journal.module.js';
 import { MeetingsModule } from './meetings/meetings.module.js';
 import { MessagingModule } from './messaging/messaging.module.js';
 import { MissionsModule } from './missions/missions.module.js';
@@ -32,6 +33,7 @@ import { TrainingModule } from './training/training.module.js';
     DocumentsModule,
     DocumentGenerationModule,
     DocumentSigningModule,
+    JournalModule,
     MeetingsModule,
     MessagingModule,
     MissionsModule,

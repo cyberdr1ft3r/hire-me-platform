@@ -39,12 +39,14 @@
 }
 
 .executive-dashboard__metrics > div {
-  background: var(--color-surface-subtle);
+  background: var(--color-dashboard-metric, var(--color-surface-subtle));
+  border-radius: var(--radius-small);
   padding: var(--space-3);
 }
 
 .executive-dashboard__metrics dd {
-  font-size: var(--font-size-5);
+  font-size: var(--font-size-6);
+  font-weight: var(--font-weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -64,18 +66,4 @@
 
 .executive-dashboard__widget time {
   color: var(--color-text-muted);
-}
-
-.executive-dashboard__shortcuts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  list-style: none;
-  padding: 0;
-}
-
-.executive-dashboard__shortcuts a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: var(--space-12);
 }

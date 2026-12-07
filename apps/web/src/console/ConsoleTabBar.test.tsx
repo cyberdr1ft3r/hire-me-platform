@@ -66,20 +66,18 @@ describe('ConsoleTabBar', () => {
     expect(onActivate).toHaveBeenCalledWith(state.tabs[1], true);
     const clients = tablist.getByRole('tab', { name: 'Clients' });
     expect(clients).toHaveAttribute('aria-keyshortcuts', 'Delete');
-    expect(tablist.queryByRole('button', { name: 'Close Clients' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More tabs' })).not.toBeInTheDocument();
     fireEvent.keyDown(clients, { key: 'Delete' });
     expect(onClose).toHaveBeenCalledWith('ws:clients' satisfies TabId);
 
     onClose.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'More tabs' }));
-    const switcher = within(screen.getByRole('dialog', { name: 'Open workspaces' }));
-    fireEvent.click(switcher.getByRole('button', { name: 'Close Clients' }));
+    fireEvent.click(tablist.getByRole('button', { name: 'Close Clients' }));
     expect(onClose).toHaveBeenCalledWith('ws:clients' satisfies TabId);
   });
 
   it('prevents replacement when no least-recently-used clean tab can be replaced', () => {
     renderBar('en', true);
-    fireEvent.click(screen.getByRole('button', { name: 'More tabs' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Replace least-recently-used clean tab' }),
     ).toBeDisabled();

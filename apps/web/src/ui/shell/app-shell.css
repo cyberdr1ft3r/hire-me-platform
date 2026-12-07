@@ -1,6 +1,7 @@
 .app-shell {
   /* The top application header owns module navigation; the page surface spans the shell. */
   --layout-shell-topbar-height: 2.75rem;
+  --staff-nav-row-size: var(--hit-target-min);
   --layout-content-max: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -37,18 +38,6 @@
   top: 0;
   padding: var(--space-2) 0;
   z-index: 3;
-}
-.app-shell__brand-mark {
-  display: grid;
-  place-items: center;
-  background: var(--color-brand);
-  color: var(--color-text-inverse);
-  width: var(--space-6);
-  height: var(--space-6);
-  border-radius: var(--radius-small);
-  font-size: var(--font-size-2);
-  font-weight: var(--font-weight-bold);
-  flex-shrink: 0;
 }
 .app-shell__rail-items {
   display: grid;
@@ -141,9 +130,6 @@
   min-height: var(--layout-shell-topbar-height);
   flex-shrink: 0;
   margin-bottom: var(--space-6);
-}
-.app-shell__brand strong {
-  font-size: var(--font-size-4);
 }
 .app-shell__navigation {
   display: grid;
@@ -248,30 +234,6 @@
   min-width: 0;
   gap: var(--space-2);
 }
-.app-shell__brand-name {
-  flex: 0 0 auto;
-  color: var(--color-text);
-  font-size: var(--font-size-3);
-  font-weight: var(--font-weight-bold);
-}
-.app-shell__application-context {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  margin-inline-start: var(--space-6);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-1);
-  font-weight: var(--font-weight-medium);
-  white-space: nowrap;
-}
-.app-shell__application-icon {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-small);
-  background: var(--color-brand);
-  flex: 0 0 auto;
-}
 .app-shell__utilities {
   display: flex;
   align-items: center;
@@ -280,9 +242,7 @@
   min-width: 0;
   margin-inline-start: 0;
 }
-.app-shell__health-wrapper {
-  padding-inline: var(--space-2);
-}
+
 .app-shell__module-nav {
   position: relative;
   z-index: 4;
@@ -295,7 +255,7 @@
   display: flex;
   align-items: stretch;
   min-width: 0;
-  min-height: var(--control-height-compact);
+  min-height: var(--staff-nav-row-size);
   gap: var(--space-1);
   list-style: none;
   margin: 0;
@@ -370,14 +330,14 @@
 .app-shell__more-panel {
   position: fixed;
   inset-block-start: calc(
-    var(--layout-shell-topbar-height) + var(--control-height-compact) + var(--space-2)
+    var(--layout-shell-topbar-height) + var(--staff-nav-row-size) + var(--space-2)
   );
-  inset-inline-end: var(--space-4);
+  inset-inline-start: var(--space-4);
   z-index: 8;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
   gap: var(--space-4);
-  width: min(34rem, calc(100vw - var(--space-8)));
+  width: min(28rem, calc(100vw - var(--space-8)));
   max-height: min(70dvh, 32rem);
   overflow-y: auto;
   padding: var(--space-4);
@@ -449,10 +409,9 @@
   min-width: 0;
   padding-inline: var(--space-3);
   border-bottom: var(--border-width) solid var(--color-border);
-  background: var(--color-surface-subtle);
 }
 .app-shell[data-console-workspace='true'] .app-shell__workspace {
-  background: var(--color-canvas);
+  background-image: var(--brand-canvas-pattern);
 }
 .app-shell[data-console-workspace='true'] .app-shell__console-workspace {
   align-self: stretch;
@@ -480,6 +439,7 @@
 }
 .console-tabs {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   min-width: 0;
   gap: var(--space-2);
@@ -567,8 +527,13 @@
   background: transparent;
   color: var(--color-text-secondary);
 }
+.console-tabs__close-inline {
+  align-self: stretch;
+  line-height: 1;
+}
 .console-tabs__more {
   display: inline-grid;
+  white-space: nowrap;
 }
 .console-tabs__mobile-trigger {
   display: none;
@@ -693,6 +658,7 @@
     padding: var(--space-1);
   }
   .app-shell[data-console-workspace='true'] .console-tabs__tab[aria-selected='true'] {
+    background: var(--color-brand-subtle);
     box-shadow: inset 0 -2px var(--color-brand);
     color: var(--color-brand-pressed);
   }
@@ -714,6 +680,27 @@
   margin-inline-start: auto;
   flex-shrink: 0;
 }
+/* Keep a visible canvas gutter around the desktop page panels. */
+@media (min-width: 56.3125rem) {
+  .app-shell__surface {
+    margin-inline: var(--space-5);
+  }
+  .app-shell__console-workspace {
+    height: var(--staff-nav-row-size);
+  }
+  .app-shell[data-console-workspace='true'] .app-shell__console-workspace {
+    border-bottom-color: transparent;
+  }
+  .app-shell[data-console-workspace='true'] .console-tabs__item {
+    border: var(--border-width) solid var(--color-border);
+    background: var(--color-surface);
+  }
+  .app-shell[data-console-workspace='true'] .console-tabs__item:has([aria-selected='true']) {
+    border-color: var(--color-brand);
+    background: var(--color-brand-subtle);
+  }
+}
+
 .notification-center {
   position: relative;
 }
@@ -727,6 +714,10 @@
   background: transparent;
   border-color: transparent;
   color: var(--color-text-secondary);
+}
+.notification-center__trigger > .app-shell__icon {
+  width: calc(var(--space-4) + var(--space-0-5));
+  height: calc(var(--space-4) + var(--space-0-5));
 }
 .notification-center__trigger:hover,
 .notification-center__trigger[aria-expanded='true'] {
@@ -870,7 +861,17 @@
   letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
+.app-shell__connection-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-danger-subtle);
+  color: var(--color-text);
+}
 .app-shell__health {
+  padding: var(--space-2) var(--space-4);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -890,26 +891,25 @@
 .app-shell__health[data-api-status='error'] .app-shell__health-dot {
   background: var(--color-danger);
 }
-.app-shell__language {
+.app-shell__account-tools {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+  gap: var(--space-1);
 }
-.app-shell__language-label {
-  color: var(--color-text-muted);
+.app-shell__avatar {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border-radius: var(--radius-full);
+  background: var(--color-brand-subtle);
+  color: var(--color-brand-pressed);
   font-size: var(--font-size-1);
+  font-weight: var(--font-weight-bold);
 }
-.app-shell__language-select {
-  min-height: var(--control-height-compact);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border-strong);
-  border-radius: var(--radius-small);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-2);
-  padding-inline: var(--space-2);
-  min-width: 0;
+.app-shell__account > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: calc(var(--focus-ring-width) * -1);
 }
 .app-shell__account {
   position: relative;
@@ -1034,6 +1034,36 @@
     min-height: 0;
   }
 }
+/* A discrete page panel with space to see the canvas under its bottom edge. */
+@media (min-width: 56.3125rem) and (min-height: 36rem) {
+  .app-shell[data-console-workspace='true'][data-floating-tools='true'] .app-shell__workspace {
+    height: 100dvh;
+  }
+  .app-shell[data-console-workspace='true'][data-floating-tools='true'] .app-shell__main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin: var(--space-3) var(--space-5) calc(var(--space-4) + var(--space-3));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block-end: var(--space-10);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-workspace-panel);
+  }
+  .app-shell[data-layout='flow'][data-console-workspace='true'][data-floating-tools='true']
+    .app-shell__content {
+    flex: 1 0 auto;
+  }
+  .app-shell[data-console-workspace='true'][data-floating-tools='true'] .app-shell__surface {
+    margin: 0;
+    padding-block-end: var(--space-10);
+    border: 0;
+    border-radius: 0;
+  }
+}
 .app-shell__mobile-session {
   display: grid;
   gap: var(--space-3);
@@ -1097,8 +1127,6 @@
       max(var(--space-3), env(safe-area-inset-right));
     padding-top: env(safe-area-inset-top);
   }
-  .app-shell__application-context,
-  .app-shell__health-wrapper,
   .app-shell__module-nav {
     display: none;
   }
@@ -1171,7 +1199,6 @@
   }
   .app-shell__nav-group a,
   .app-shell__session-actions .ui-button,
-  .app-shell__language-select,
   .app-shell__brand .ui-button {
     min-height: var(--hit-target-min);
   }

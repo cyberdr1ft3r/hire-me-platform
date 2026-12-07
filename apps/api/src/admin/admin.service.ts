@@ -1,4 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
+import {
+  AdminRoleNameSchema,
+  AdminUserStatusSchema,
+  AdminUserActivityActionSchema,
+  type AdminUserActivityResponse,
+} from '@hire-me/contracts';
 import type {
   AdminAssignRoleRequest,
   AdminCreateUserRequest,
@@ -111,6 +117,42 @@ export class AdminService {
   async getUser(userId: string): Promise<AdminUserDetailResponse> {
     const user = await this.findInternalUser(userId);
     return { user: this.toUserDetail(user) };
+  }
+
+  async listUserActivity(userId: string): Promise<AdminUserActivityResponse> {
+    await this.ensureInternalUserExists(userId);
+    const events = await this.prisma.auditLog.findMany({
+      where: { targetUserId: userId, action: { in: [...AdminUserActivityActionSchema.options] } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 25,
+      select: {
+        id: true,
+        action: true,
+        createdAt: true,
+        metadataSummary: true,
+        actor: { select: { displayName: true } },
+      },
+    });
+    return {
+      events: events.map(({ id, action, createdAt, metadataSummary, actor }) => {
+        const role =
+          action === 'admin.user.role_assigned' || action === 'admin.user.role_removed'
+            ? /^Role (?:assigned|removed): ([A-Z_]+)\.$/.exec(metadataSummary ?? '')?.[1]
+            : null;
+        const status =
+          action === 'admin.user.status_updated'
+            ? /^User status changed to ([A-Z_]+)\.$/.exec(metadataSummary ?? '')?.[1]
+            : null;
+        return {
+          id,
+          action: AdminUserActivityActionSchema.parse(action),
+          occurredAt: createdAt.toISOString(),
+          actorName: actor?.displayName ?? null,
+          roleName: AdminRoleNameSchema.safeParse(role).data ?? null,
+          status: AdminUserStatusSchema.safeParse(status).data ?? null,
+        };
+      }),
+    };
   }
 
   async createUser(
@@ -332,6 +374,7 @@ export class AdminService {
       });
 
       if (input.status !== UserStatus.ACTIVE) {
+        await transaction.staffCredentialLink.deleteMany({ where: { userId } });
         await transaction.refreshSession.updateMany({
           where: { userId, revokedAt: null },
           data: { revokedAt: now },
