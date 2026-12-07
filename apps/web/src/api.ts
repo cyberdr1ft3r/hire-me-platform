@@ -563,7 +563,7 @@ export async function listAdminSecurityEvents(
   }
   const response = await adminRequest(
     accessToken,
-    '/security/' + view + (params.size ? '?' + params : ''),
+    '/security/' + view + (params.size ? '?' + params.toString() : ''),
   );
   return AdminSecurityResponseSchema.parse(await response.json());
 }

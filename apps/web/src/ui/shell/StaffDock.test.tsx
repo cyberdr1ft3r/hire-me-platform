@@ -36,8 +36,7 @@ describe('staff toolkit', () => {
       Promise.resolve(
         new Response(
           JSON.stringify({
-            content:
-              init?.method === 'PUT' ? JSON.parse(String(init.body)).content : 'Saved before',
+            content: init?.method === 'PUT' ? 'New note' : 'Saved before',
           }),
         ),
       ),
