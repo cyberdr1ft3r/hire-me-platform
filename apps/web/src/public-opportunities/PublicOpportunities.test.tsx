@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { App } from '../App.js';
 import { LOCALE_STORAGE_KEY } from '../i18n/index.js';
+import { contentLanguageOverrides, switchUiLanguage } from '../test/language-control.js';
 import {
   API,
   callsTo,
@@ -94,7 +95,7 @@ function effectiveLanguage(element: Element): string {
  * is interface chrome only. Untranslated chrome would fail this.
  */
 function expectOnlyAuthoredLanguage(language: string, form: HTMLElement) {
-  const overrides = [...document.body.querySelectorAll('[lang]')];
+  const overrides = contentLanguageOverrides();
   expect(overrides.length).toBeGreaterThan(0);
   for (const element of overrides) {
     expect(element).toHaveAttribute('lang', language);
@@ -226,7 +227,7 @@ describe('public opportunity list', () => {
     expect(screen.getByText('1 poste à pourvoir')).toBeVisible();
     expect(document.documentElement.lang).toBe('fr');
 
-    fireEvent.change(screen.getByLabelText('Langue'), { target: { value: 'en' } });
+    switchUiLanguage('fr', 'en');
     expect(await screen.findByRole('heading', { level: 1, name: 'Open roles' })).toBeVisible();
     expect(screen.getByText('1 open role')).toBeVisible();
     expect(document.documentElement.lang).toBe('en');
@@ -242,7 +243,7 @@ describe('public opportunity list', () => {
     expect(screen.getByRole('banner')).toBeVisible();
     expect(screen.getByRole('main')).toBeVisible();
     expect(screen.getByRole('contentinfo')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'HireMe Opportunities' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Hire Me Opportunities' })).toHaveAttribute(
       'href',
       '/opportunities',
     );
@@ -512,10 +513,8 @@ describe('authored content language (D-070)', () => {
       }
       // Nothing else states a language: labels, headings, "Confidential",
       // salary, deadline, and the form all inherit the interface language.
-      expect([...document.body.querySelectorAll('[lang]')]).toEqual(
-        expect.arrayContaining(authored),
-      );
-      expect(document.body.querySelectorAll('[lang]')).toHaveLength(authored.length);
+      expect(contentLanguageOverrides()).toEqual(expect.arrayContaining(authored));
+      expect(contentLanguageOverrides()).toHaveLength(authored.length);
       const facts = screen.getByRole('complementary', {
         name: ui === 'fr' ? 'Informations clés' : 'Key details',
       });
@@ -557,7 +556,7 @@ describe('authored content language (D-070)', () => {
       for (const element of authored) {
         expect(element, element.textContent ?? '').toHaveAttribute('lang', expected);
       }
-      expect(document.body.querySelectorAll('[lang]')).toHaveLength(authored.length);
+      expect(contentLanguageOverrides()).toHaveLength(authored.length);
       expect(link.closest('h2')).not.toHaveAttribute('lang');
       expect(
         effectiveLanguage(
@@ -585,7 +584,7 @@ describe('authored content language (D-070)', () => {
     expect(title).toHaveAttribute('lang', 'en');
     fireEvent.change(screen.getByLabelText(/^Nom complet/), { target: { value: 'Ada Example' } });
 
-    fireEvent.change(screen.getByLabelText('Langue'), { target: { value: 'en' } });
+    switchUiLanguage('fr', 'en');
     await screen.findByRole('form', { name: 'Apply for this role' });
     expect(document.documentElement.lang).toBe('en');
     expect(screen.getByRole('heading', { level: 2, name: 'Key details' })).toBeVisible();
@@ -596,7 +595,7 @@ describe('authored content language (D-070)', () => {
     }
     expect(screen.getByLabelText(/^Full name/)).toHaveValue('Ada Example');
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
     await screen.findByRole('form', { name: 'Postuler à cette offre' });
     expect(document.documentElement.lang).toBe('fr');
     expect(
@@ -615,12 +614,14 @@ describe('authored content language (D-070)', () => {
     });
     openDetail('en');
     await screen.findByRole('heading', { level: 1, name: 'Synthetic public role' });
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
     await screen.findByRole('form', { name: 'Postuler à cette offre' });
     for (const element of authoredDetailElements()) {
       expect(element, element.textContent ?? '').toHaveAttribute('lang', '');
     }
-    expect(document.body.querySelectorAll('[lang="fr"], [lang="en"]')).toHaveLength(0);
+    expect(contentLanguageOverrides().every((element) => element.getAttribute('lang') === '')).toBe(
+      true,
+    );
   });
 });
 
@@ -1011,7 +1012,7 @@ describe('public application', () => {
     fireEvent.submit(applicationForm());
     expect(screen.getByLabelText(/^Email/)).toHaveAccessibleDescription('This field is required.');
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
 
     expect(await screen.findByRole('form', { name: 'Postuler à cette offre' })).toBeVisible();
     expect(screen.getByLabelText(/^Nom complet/)).toHaveValue('Ada Example');
@@ -1121,7 +1122,7 @@ describe('public application', () => {
     fireEvent.change(screen.getByLabelText('Amount'), { target: { value: '36000,50' } });
     fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'EUR' } });
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
     await screen.findByRole('form', { name: 'Postuler à cette offre' });
 
     expect(screen.getByLabelText('Montant')).toHaveValue('36000,50');
@@ -1255,7 +1256,7 @@ describe('public application', () => {
         `${FR_CURRENCY_HINT} ${FR_CURRENCY_ERROR}`,
       );
 
-      fireEvent.change(screen.getByLabelText('Langue'), { target: { value: 'en' } });
+      switchUiLanguage('fr', 'en');
       await screen.findByRole('form', { name: 'Apply for this role' });
       expect(screen.getByLabelText('Amount')).toHaveValue('36000,50');
       expect(screen.getByLabelText('Currency')).toHaveValue('eu');
@@ -1263,7 +1264,7 @@ describe('public application', () => {
         `${EN_CURRENCY_HINT} ${EN_CURRENCY_ERROR}`,
       );
 
-      fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+      switchUiLanguage('en', 'fr');
       await screen.findByRole('form', { name: 'Postuler à cette offre' });
       expect(screen.getByLabelText('Montant')).toHaveValue('36000,50');
       expect(screen.getByLabelText('Devise')).toHaveValue('eu');

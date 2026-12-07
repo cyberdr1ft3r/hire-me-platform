@@ -6,6 +6,7 @@ import {
   deferredEnglishRoutes,
   isDeferredEnglishRoute,
 } from '../navigation/internal-navigation.js';
+import { contentLanguageOverrides } from '../test/language-control.js';
 import { LOCALE_STORAGE_KEY } from './locale.js';
 
 /**
@@ -141,15 +142,6 @@ function stubBrowserLanguage(language: string): () => void {
 /** The language actually announced for an element, walking up to the document. */
 function effectiveLanguage(element: HTMLElement): string {
   return element.closest('[lang]')?.getAttribute('lang') ?? '';
-}
-
-/**
- * Every element below the document root that declares its own language. On a
- * public page these may only be recruiter-authored values (D-070): anything
- * else would be interface chrome escaping the document language.
- */
-function languageOverrides(): Element[] {
-  return [...document.body.querySelectorAll('[lang]')];
 }
 
 let restoreLanguage: (() => void) | undefined;
@@ -321,7 +313,7 @@ describe('bilingual public routes carry no English boundary', () => {
     expect(effectiveLanguage(screen.getByText('Voir l’offre'))).toBe('fr');
     expect(document.querySelector('.legacy-english-content')).toBeNull();
     // The authored title is the only element that states its own language.
-    expect(languageOverrides()).toEqual([title]);
+    expect(contentLanguageOverrides()).toEqual([title]);
     expect(
       screen.queryByRole('navigation', { name: 'Navigation principale' }),
     ).not.toBeInTheDocument();
@@ -358,7 +350,7 @@ describe('bilingual public routes carry no English boundary', () => {
       'fr',
     );
     expect(document.querySelector('.legacy-english-content')).toBeNull();
-    expect(languageOverrides()).toEqual([heading]);
+    expect(contentLanguageOverrides()).toEqual([heading]);
     expect(
       screen.queryByRole('navigation', { name: 'Navigation principale' }),
     ).not.toBeInTheDocument();

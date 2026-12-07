@@ -687,17 +687,22 @@ describe('App', () => {
     fireEvent.change(fields.getByLabelText(/display name/i), {
       target: { value: 'Created User' },
     });
-    fireEvent.change(fields.getByLabelText(/email/i), {
+    fireEvent.change(fields.getByRole('textbox', { name: 'Email' }), {
       target: { value: 'created@example.test' },
     });
-    fireEvent.change(fields.getByLabelText(/initial password/i), {
-      target: { value: 'Synthetic-password-123!' },
-    });
+    fireEvent.change(
+      fields.getByLabelText(/initial password/i, { selector: 'input[type="password"]' }),
+      {
+        target: { value: 'Synthetic-password-123!' },
+      },
+    );
     fireEvent.click(fields.getByRole('button', { name: /create user/i }));
 
     expect(await screen.findByText('User created.')).toBeVisible();
     expect(screen.queryByRole('dialog', { name: 'Create internal user' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/initial password/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/initial password/i, { selector: 'input[type="password"]' }),
+    ).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:3000/v1/admin/users',
       expect.objectContaining({ method: 'POST', credentials: 'include' }),
