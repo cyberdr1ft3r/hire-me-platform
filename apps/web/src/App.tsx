@@ -20,7 +20,6 @@ import {
   requestNavigation,
 } from './navigation/navigation-guard.js';
 import { I18nProvider, useI18n } from './i18n/index.js';
-import { useMessagingUnreadSummary } from './messages/index.js';
 import { RouteModuleBoundary } from './navigation/RouteModuleBoundary.js';
 import { ConsoleProvider } from './console/ConsoleProvider.js';
 import { AuthenticatedWorkspace } from './console/AuthenticatedWorkspace.js';
@@ -125,12 +124,6 @@ function InternalAppRoutes() {
     search: window.location.search,
   }));
   const route = location.route;
-  const unreadMessages = useMessagingUnreadSummary({
-    accessToken,
-    enabled: user?.permissions.includes('messages:view') ?? false,
-    principal: user ? `${user.id} ${user.permissions.join(' ')}` : '',
-  });
-
   useEffect(() => {
     let isMounted = true;
 
@@ -422,8 +415,6 @@ function InternalAppRoutes() {
         onRefreshUser={handleRefreshUser}
         onRetryHealth={() => setHealthAttempt((value) => value + 1)}
         setLocation={setLocation}
-        unreadCount={unreadMessages.count ?? 0}
-        refreshUnread={unreadMessages.refresh}
         user={user}
       />
     </ConsoleProvider>

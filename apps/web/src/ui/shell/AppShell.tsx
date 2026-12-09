@@ -40,7 +40,7 @@ interface AppShellProps {
   currentRoute: InternalRoute;
   focusMainOnRouteChange?: boolean;
   navigationBadges?: Partial<Record<InternalRoute, NavigationBadge>>;
-  notificationCenter?: Omit<NotificationCenterProps, 'permissions'>;
+  notificationCenter?: Omit<NotificationCenterProps, 'permissions' | 'userId'>;
   onLogout: () => void | Promise<void>;
   onNavigate: (route: InternalRoute) => void;
   onRefreshUser: () => void | Promise<void>;
@@ -377,7 +377,12 @@ export function AppShell({
             {!mobile ? <LanguageSelect /> : null}
             <div className="app-shell__account-tools">
               {notificationCenter ? (
-                <NotificationCenter {...notificationCenter} permissions={user.permissions} />
+                <NotificationCenter
+                  key={user.id}
+                  {...notificationCenter}
+                  userId={user.id}
+                  permissions={user.permissions}
+                />
               ) : null}
               <details
                 className="app-shell__account"

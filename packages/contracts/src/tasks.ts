@@ -134,6 +134,10 @@ export const TaskDetailSchema = TaskSummarySchema.extend({
 });
 
 export const NotificationSchema = z.object({
+  taskTitle: z.string().nullish(),
+  taskDueAt: z.string().datetime().nullish(),
+  actorDisplayName: z.string().nullish(),
+  commentId: z.string().uuid().nullish(),
   id: z.string().uuid(),
   recipientUserId: z.string().uuid(),
   actorUserId: z.string().uuid().nullable(),

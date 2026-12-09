@@ -36,6 +36,10 @@ interface StaffDockProps {
   actorUserId: string;
   permissions: readonly string[];
   unreadCount: number;
+  sound?: Pick<
+    ReturnType<typeof import('./notification-sound.js').useNotificationSound>,
+    'enabled' | 'toggle'
+  >;
   inFullInbox?: boolean;
   refreshUnread: () => void;
   onNavigate: (path: string) => void;
@@ -69,7 +73,11 @@ function DockIcon({ tool }: { tool: Tool }) {
 function DockBadge({ count }: { count: number }) {
   const { t } = useI18n();
   return count > 0 ? (
-    <span className="staff-dock__badge" aria-label={t('messages.unreadBadge', { count })}>
+    <span
+      role="img"
+      className="staff-dock__badge"
+      aria-label={t('messages.unreadBadge', { count })}
+    >
       {formatUnreadBadge(count)}
     </span>
   ) : null;
@@ -476,6 +484,7 @@ function InboxPanel({
   id,
   open: panelOpen,
   refreshUnread,
+  sound,
 }: StaffDockProps & { canReply: boolean; close: () => void; id: string; open: boolean }) {
   const { t } = useI18n();
   const alive = useAliveRef();
@@ -658,6 +667,16 @@ function InboxPanel({
       footer={
         selected ? null : (
           <div className="staff-tool__footer">
+            {sound && (
+              <Button
+                variant="quiet"
+                size="compact"
+                aria-pressed={sound.enabled}
+                onClick={sound.toggle}
+              >
+                {t(sound.enabled ? 'notificationCenter.soundOn' : 'notificationCenter.soundOff')}
+              </Button>
+            )}
             <Button
               disabled={dirty || sending}
               variant="secondary"

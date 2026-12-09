@@ -1,7 +1,12 @@
 import type { ConversationSummary, Notification } from '@hire-me/contracts';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 
-import { listNotifications, markAllNotificationsRead, markNotificationRead } from '../../api.js';
+import {
+  archiveNotification,
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../../api.js';
 import { useI18n } from '../../i18n/index.js';
 import { canAccessInternalRoute } from '../../navigation/internal-navigation.js';
 import { conversationDeepLink } from '../../navigation/record-deep-links.js';
@@ -12,12 +17,17 @@ import { notificationCopyKeys } from '../../tasks/task-labels.js';
 import { Button } from '../Button.js';
 import { ShellIcon } from './ShellIcon.js';
 
+import { NotificationArrivals, useNotificationSound } from './notification-sound.js';
+
 type Filter = 'all' | 'unread';
 type LoadState<T> =
   { status: 'idle' | 'loading' } | { status: 'error' } | { status: 'ready'; data: T };
 
 export interface NotificationCenterProps {
   accessToken: string;
+  userId?: string;
+  sound?: ReturnType<typeof useNotificationSound>;
+  onOpenTaskAlert?: (path: string, onOpened: () => void) => void;
   messageUnreadCount: number | null;
   includeMessages?: boolean;
   onNavigatePath: (path: string) => void;
@@ -42,7 +52,9 @@ function notificationDestination(
   permissions: readonly string[],
 ): string | null {
   if (notification.taskId && canAccessInternalRoute('tasks', permissions)) {
-    return `/tasks?task=${encodeURIComponent(notification.taskId)}`;
+    const query = new URLSearchParams({ task: notification.taskId });
+    if (notification.commentId) query.set('comment', notification.commentId);
+    return '/tasks?' + query.toString();
   }
   if (canAccessInternalRoute('missions', permissions)) {
     if (notification.interviewId)
@@ -57,12 +69,22 @@ function notificationDestination(
 
 /** Compact AppShell aggregation. Each source retains its own authorization and read model. */
 export function NotificationCenter(props: NotificationCenterProps) {
+  return props.sound ? <Bell {...props} sound={props.sound} /> : <StandaloneBell {...props} />;
+}
+function StandaloneBell(props: NotificationCenterProps) {
+  const sound = useNotificationSound(props.userId);
+  return <Bell {...props} sound={sound} />;
+}
+function Bell(props: NotificationCenterProps & { sound: ReturnType<typeof useNotificationSound> }) {
   const { formatDateTime, locale, t } = useI18n();
   const canViewNotifications = props.permissions.includes('notifications:view_own');
   const canUpdateNotifications = props.permissions.includes('notifications:update_own');
   const canViewMessages =
     props.includeMessages !== false && props.permissions.includes('messages:view');
   const [open, setOpen] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [pageNumber, setPageNumber] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
   const [notifications, setNotifications] = useState<LoadState<Notification[]>>({ status: 'idle' });
   const [conversations, setConversations] = useState<LoadState<ConversationSummary[]>>({
@@ -77,63 +99,102 @@ export function NotificationCenter(props: NotificationCenterProps) {
   const request = useRef(0);
   const unreadRequest = useRef(0);
 
+  const { enabled: soundEnabled, play, toggle } = props.sound;
+  const arrivals = useRef(new NotificationArrivals());
+
+  useEffect(() => {
+    const reset = () => {
+      arrivals.current = new NotificationArrivals();
+    };
+    reset();
+    document.addEventListener('visibilitychange', reset);
+    return () => document.removeEventListener('visibilitychange', reset);
+  }, [props.accessToken, canViewNotifications, soundEnabled]);
+
   const refreshUnread = useCallback(() => {
     if (!canViewNotifications) {
       setNotificationUnread(0);
       return;
     }
     const current = ++unreadRequest.current;
-    void listNotifications(props.accessToken, { pageSize: 1, status: 'UNREAD' }).then(
+    void listNotifications(props.accessToken, {
+      pageSize: soundEnabled ? 25 : 1,
+      status: 'UNREAD',
+    }).then(
       (page) => {
-        if (unreadRequest.current === current) setNotificationUnread(page.pageInfo.total);
+        if (unreadRequest.current !== current) return;
+        setNotificationUnread(page.pageInfo.total);
+        if (
+          soundEnabled &&
+          document.visibilityState !== 'hidden' &&
+          arrivals.current.observe(page.notifications, page.pageInfo.hasNextPage)
+        )
+          play();
       },
       () => undefined,
     );
-  }, [canViewNotifications, props.accessToken]);
+  }, [canViewNotifications, props.accessToken, soundEnabled, play]);
 
   useEffect(
     () => () => {
       unreadRequest.current += 1;
+      request.current += 1;
     },
     [canViewNotifications, props.accessToken],
   );
 
-  const refresh = useCallback(() => {
-    const current = ++request.current;
-    if (canViewNotifications) {
-      setNotifications({ status: 'loading' });
-      void listNotifications(props.accessToken, {
-        pageSize: 25,
-        status: filter === 'unread' ? 'UNREAD' : undefined,
-      }).then(
-        (page) => {
-          if (request.current !== current) return;
-          setNotifications({ data: page.notifications, status: 'ready' });
-          if (filter === 'unread') setNotificationUnread(page.pageInfo.total);
-        },
-        () => request.current === current && setNotifications({ status: 'error' }),
-      );
-    } else {
-      setNotifications({ data: [], status: 'ready' });
-    }
-    if (canViewMessages) {
-      setConversations({ status: 'loading' });
-      void listConversations(props.accessToken, { filter: 'unread' }).then(
-        (page) =>
-          request.current === current &&
-          setConversations({ data: page.conversations, status: 'ready' }),
-        () => request.current === current && setConversations({ status: 'error' }),
-      );
-    } else {
-      setConversations({ data: [], status: 'ready' });
-    }
-  }, [canViewMessages, canViewNotifications, filter, props.accessToken]);
+  const refresh = useCallback(
+    (quiet = false) => {
+      const current = ++request.current;
+      if (canViewNotifications) {
+        if (!quiet) setNotifications({ status: 'loading' });
+        void listNotifications(props.accessToken, {
+          page: pageNumber,
+          pageSize: history ? 25 : 8,
+          status: filter === 'unread' ? 'UNREAD' : undefined,
+        }).then(
+          (page) => {
+            if (request.current !== current) return;
+            if (pageNumber > 1 && !page.notifications.length) {
+              setPageNumber(pageNumber - 1);
+              return;
+            }
+            setHasNext(page.pageInfo.hasNextPage);
+            setNotifications({ data: page.notifications, status: 'ready' });
+            if (filter === 'unread') setNotificationUnread(page.pageInfo.total);
+          },
+          () => request.current === current && setNotifications({ status: 'error' }),
+        );
+      } else {
+        setNotifications({ data: [], status: 'ready' });
+      }
+      if (canViewMessages) {
+        if (!quiet) setConversations({ status: 'loading' });
+        void listConversations(props.accessToken, { filter: 'unread' }).then(
+          (page) =>
+            request.current === current &&
+            setConversations({ data: page.conversations, status: 'ready' }),
+          () => request.current === current && setConversations({ status: 'error' }),
+        );
+      } else {
+        setConversations({ data: [], status: 'ready' });
+      }
+    },
+    [canViewMessages, canViewNotifications, filter, history, pageNumber, props.accessToken],
+  );
 
-  useVisibleInterval(refreshUnread, NOTIFICATION_POLL_MS, {
-    enabled: canViewNotifications,
-    resetKey: props.accessToken,
-    runOnStart: true,
-  });
+  useVisibleInterval(
+    () => {
+      refreshUnread();
+      if (open) refresh(true);
+    },
+    NOTIFICATION_POLL_MS,
+    {
+      enabled: canViewNotifications,
+      resetKey: props.accessToken + String(soundEnabled),
+      runOnStart: true,
+    },
+  );
 
   useEffect(() => {
     if (open) refresh();
@@ -158,6 +219,8 @@ export function NotificationCenter(props: NotificationCenterProps) {
 
   function close(restoreFocus: boolean): void {
     setOpen(false);
+    setPageNumber(1);
+    setHistory(false);
     if (restoreFocus) requestAnimationFrame(() => triggerRef.current?.focus());
   }
 
@@ -180,6 +243,22 @@ export function NotificationCenter(props: NotificationCenterProps) {
           : current,
       );
       setNotificationUnread((count) => (count === null ? count : Math.max(0, count - 1)));
+      if (history && filter === 'unread') refresh(true);
+    } catch {
+      setActionFailed(true);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function archive(id: string) {
+    if (busy || !canUpdateNotifications) return;
+    setBusy(id);
+    setActionFailed(false);
+    try {
+      await archiveNotification(props.accessToken, id);
+      refreshUnread();
+      refresh();
     } catch {
       setActionFailed(true);
     } finally {
@@ -195,6 +274,10 @@ export function NotificationCenter(props: NotificationCenterProps) {
       await markAllNotificationsRead(props.accessToken, { status: 'UNREAD' });
       unreadRequest.current += 1;
       setNotificationUnread(0);
+      if (filter === 'unread') {
+        setPageNumber(1);
+        setHasNext(false);
+      }
       setNotifications((current) =>
         current.status === 'ready'
           ? {
@@ -252,7 +335,7 @@ export function NotificationCenter(props: NotificationCenterProps) {
             : t('notificationCenter.bell')
         }
         className="notification-center__trigger"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => (open ? close(false) : setOpen(true))}
         ref={triggerRef}
         title={t('notificationCenter.bell')}
         type="button"
@@ -293,6 +376,11 @@ export function NotificationCenter(props: NotificationCenterProps) {
                 {t('notificationCenter.markAllNotificationsRead')}
               </Button>
             ) : null}
+            {canViewNotifications ? (
+              <Button aria-pressed={soundEnabled} onClick={toggle} size="compact" variant="quiet">
+                {t(soundEnabled ? 'notificationCenter.soundOn' : 'notificationCenter.soundOff')}
+              </Button>
+            ) : null}
           </header>
           <div
             aria-label={t('notificationCenter.filters.label')}
@@ -303,13 +391,29 @@ export function NotificationCenter(props: NotificationCenterProps) {
               <Button
                 aria-pressed={filter === value}
                 key={value}
-                onClick={() => setFilter(value)}
+                onClick={() => {
+                  setPageNumber(1);
+                  setFilter(value);
+                }}
                 size="compact"
                 variant={filter === value ? 'primary' : 'secondary'}
               >
                 {t(`notificationCenter.filters.${value}`)}
               </Button>
             ))}
+            {canViewNotifications && !history ? (
+              <Button
+                size="compact"
+                variant="quiet"
+                onClick={() => {
+                  setHistory(true);
+                  setPageNumber(1);
+                  setFilter('all');
+                }}
+              >
+                {t('notificationCenter.viewAll')}
+              </Button>
+            ) : null}
           </div>
           <div aria-live="polite" className="notification-center__body">
             {actionFailed ? (
@@ -323,7 +427,7 @@ export function NotificationCenter(props: NotificationCenterProps) {
             {failed ? (
               <div className="notification-center__state" role="alert">
                 <p>{t('notificationCenter.error')}</p>
-                <Button onClick={refresh} size="compact" variant="secondary">
+                <Button onClick={() => refresh()} size="compact" variant="secondary">
                   {t('common.actions.retry')}
                 </Button>
               </div>
@@ -372,7 +476,30 @@ export function NotificationCenter(props: NotificationCenterProps) {
                       <span className="notification-center__source">
                         {t('notificationCenter.sources.notifications')}
                       </span>
-                      <strong>{copy ? t(copy.title) : notification.title}</strong>
+                      {notification.status === 'UNREAD' ? (
+                        <span className="sr-only">{t('notificationCenter.filters.unread')}</span>
+                      ) : null}
+                      <strong>
+                        {copy ? t(copy.title) : notification.title}
+                        {notification.taskTitle ? (
+                          <>
+                            {' '}
+                            · <bdi>{notification.taskTitle}</bdi>
+                          </>
+                        ) : null}
+                      </strong>
+                      {notification.actorDisplayName ? (
+                        <span>
+                          {t('notificationCenter.actor', { name: notification.actorDisplayName })}
+                        </span>
+                      ) : null}
+                      {notification.taskDueAt ? (
+                        <span>
+                          {t('notificationCenter.due', {
+                            date: formatDateTime(notification.taskDueAt),
+                          })}
+                        </span>
+                      ) : null}
                       <span>{copy ? t(copy.body) : notification.bodySummary}</span>
                       <time dateTime={entry.createdAt}>
                         {relativeTime(entry.createdAt, locale, formatDateTime)}
@@ -391,7 +518,16 @@ export function NotificationCenter(props: NotificationCenterProps) {
                             if (!plainClick(event)) return;
                             event.preventDefault();
                             close(false);
-                            props.onNavigatePath(destination);
+                            if (
+                              props.onOpenTaskAlert &&
+                              notification.taskId &&
+                              destination.startsWith('/tasks?')
+                            ) {
+                              props.onOpenTaskAlert(destination, () => {
+                                if (notification.status === 'UNREAD' && canUpdateNotifications)
+                                  void readNotification(notification.id);
+                              });
+                            } else props.onNavigatePath(destination);
                           }}
                         >
                           {content}
@@ -399,6 +535,16 @@ export function NotificationCenter(props: NotificationCenterProps) {
                       ) : (
                         <div>{content}</div>
                       )}
+                      {history && canUpdateNotifications ? (
+                        <Button
+                          disabled={busy !== null}
+                          size="compact"
+                          variant="quiet"
+                          onClick={() => void archive(notification.id)}
+                        >
+                          {t('task.actions.archiveNotification')}
+                        </Button>
+                      ) : null}
                       {notification.status === 'UNREAD' && canUpdateNotifications ? (
                         <Button
                           disabled={busy !== null}
@@ -415,6 +561,27 @@ export function NotificationCenter(props: NotificationCenterProps) {
               </ul>
             ) : null}
           </div>
+          {history ? (
+            <nav aria-label={t('notificationCenter.history')}>
+              <Button
+                disabled={pageNumber === 1}
+                size="compact"
+                variant="quiet"
+                onClick={() => setPageNumber(pageNumber - 1)}
+              >
+                {t('notificationCenter.previous')}
+              </Button>
+              <span>{pageNumber}</span>
+              <Button
+                disabled={!hasNext}
+                size="compact"
+                variant="quiet"
+                onClick={() => setPageNumber(pageNumber + 1)}
+              >
+                {t('notificationCenter.next')}
+              </Button>
+            </nav>
+          ) : null}
         </section>
       ) : null}
     </div>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { AuthenticatedUser } from '@hire-me/contracts';
 
@@ -28,7 +28,8 @@ import { AppShell } from '../ui/shell/AppShell.js';
 import { StaffDock } from '../ui/shell/StaffDock.js';
 import { PageShell, PageState } from '../ui/PageSystem.js';
 import { ExecutiveDashboard } from '../ui/shell/ExecutiveDashboard.js';
-import { formatUnreadBadge } from '../messages/index.js';
+import { useNotificationSound } from '../ui/shell/notification-sound.js';
+import { formatUnreadBadge, useMessagingUnreadSummary } from '../messages/index.js';
 import { resolveMessagingAccess } from '../messages/messaging-access.js';
 import { RouteModuleBoundary } from '../navigation/RouteModuleBoundary.js';
 import {
@@ -81,9 +82,7 @@ interface AuthenticatedWorkspaceProps {
   onLogout: () => void | Promise<void>;
   onRefreshUser: () => void | Promise<void>;
   onRetryHealth: () => void;
-  refreshUnread: () => void;
   setLocation: Dispatch<SetStateAction<AppLocation>>;
-  unreadCount: number;
   user: AuthenticatedUser;
 }
 
@@ -118,9 +117,7 @@ export function AuthenticatedWorkspace({
   onLogout,
   onRefreshUser,
   onRetryHealth,
-  refreshUnread,
   setLocation,
-  unreadCount,
   user,
 }: AuthenticatedWorkspaceProps) {
   const { t } = useI18n();
@@ -128,6 +125,17 @@ export function AuthenticatedWorkspace({
   const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [preserveTabFocus, setPreserveTabFocus] = useState(false);
+  const pendingAlert = useRef<{ search: string; onOpened: () => void } | null>(null);
+  const openSequence = useRef(0);
+  const sound = useNotificationSound(user.id);
+  const unread = useMessagingUnreadSummary({
+    accessToken,
+    enabled: permissions.includes('messages:view'),
+    principal: user.id + ' ' + permissions.join(' '),
+    onIncoming: sound.enabled ? sound.playIncoming : undefined,
+  });
+  const unreadCount = unread.count ?? 0;
+  const refreshUnread = unread.refresh;
   const route = location.route;
 
   useEffect(() => {
@@ -425,7 +433,17 @@ export function AuthenticatedWorkspace({
         routeContent = (
           <LazyTasksPanel
             accessToken={accessToken}
+            key={location.search}
+            inboxInShell
             initialTaskId={recordIntent.taskId}
+            initialCommentId={new URLSearchParams(location.search).get('comment')}
+            onInitialTaskOpened={() => {
+              const pending = pendingAlert.current;
+              if (pending?.search === location.search) {
+                pendingAlert.current = null;
+                pending.onOpened();
+              }
+            }}
             user={user}
           />
         );
@@ -531,7 +549,14 @@ export function AuthenticatedWorkspace({
       }
       notificationCenter={{
         accessToken,
-        includeMessages: !messagesInDock,
+        sound,
+        includeMessages: false,
+        onOpenTaskAlert: (path, onOpened) => {
+          const target = new URL(path, window.location.origin);
+          target.searchParams.set('inboxOpen', String(++openSequence.current));
+          pendingAlert.current = { search: target.search, onOpened };
+          navigateToPath(target.pathname + target.search);
+        },
         messageUnreadCount: unreadCount,
         onNavigatePath: navigateToPath,
       }}
@@ -555,6 +580,7 @@ export function AuthenticatedWorkspace({
             key={user.id}
             inFullInbox={route === 'messages'}
             accessToken={accessToken}
+            sound={sound}
             actorUserId={user.id}
             onNavigate={navigateToPath}
             permissions={user.permissions}

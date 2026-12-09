@@ -141,6 +141,14 @@ export const enMessages = {
     },
   },
   notificationCenter: {
+    viewAll: 'View all',
+    history: 'Notification history',
+    actor: 'From {name}',
+    due: 'Due {date}',
+    previous: 'Previous',
+    next: 'Next',
+    soundOn: 'Message and alert sound on',
+    soundOff: 'Message and alert sound off',
     actionError: 'That notification update did not complete. Try again.',
     bell: 'Notifications',
     bellUnread: plural({

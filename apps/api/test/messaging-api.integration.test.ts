@@ -129,6 +129,7 @@ type ConversationBody = {
   activeMemberCount: number;
 };
 type MessageBody = {
+  createdAt: string;
   id: string;
   sequence: number;
   body: string | null;
@@ -1335,6 +1336,33 @@ describe('messaging API (Issue #179)', { timeout: 120_000 }, () => {
         unreadConversationCount: 1,
       });
       expect((await api(first, 'GET', `/conversations/${directId}`)).status).toBe(200);
+    });
+
+    it('returns only incoming message identity for eligible members, even after an actual read', async () => {
+      const first = await createActor('arrival-sender');
+      const second = await createActor('arrival-recipient');
+      const outsider = await createActor('arrival-outsider');
+      const directId = await openDirect(first, second.id);
+      const message = await sendOk(first, directId, 'Synthetic incoming message');
+      const route = '/unread-summary?arrival=1';
+      const incoming = { id: message.id, createdAt: message.createdAt };
+      expect((await api(first, 'GET', route)).body.latestIncoming).toBeNull();
+      expect((await api(outsider, 'GET', route)).body.latestIncoming).toBeNull();
+      expect((await api(second, 'GET', route)).body).toEqual({
+        unreadConversationCount: 1,
+        latestIncoming: incoming,
+      });
+      await api(second, 'POST', `/conversations/${directId}/read`, {
+        upToSequence: message.sequence,
+      });
+      expect((await api(second, 'GET', route)).body).toEqual({
+        unreadConversationCount: 0,
+        latestIncoming: incoming,
+      });
+      await sendOk(second, directId, 'Synthetic outgoing reply');
+      expect((await api(second, 'GET', route)).body.latestIncoming).toEqual(incoming);
+      await hide(second, directId);
+      expect((await api(second, 'GET', route)).body.latestIncoming).toBeNull();
     });
 
     it('refuses GROUP hide without side effects', async () => {

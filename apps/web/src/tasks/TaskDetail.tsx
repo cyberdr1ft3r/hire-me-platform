@@ -800,7 +800,7 @@ function Comments(
             const editing = action?.id === comment.id && action.kind === 'edit';
             const archiving = action?.id === comment.id && action.kind === 'archive';
             return (
-              <li key={comment.id}>
+              <li id={'task-comment-' + comment.id} tabIndex={-1} key={comment.id}>
                 <div>
                   <strong>{comment.authorDisplayName}</strong>
                   <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>

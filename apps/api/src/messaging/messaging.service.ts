@@ -242,7 +242,7 @@ export class MessagingService {
     return { conversation: await this.loadDetail(this.prisma, actor, conversationId) };
   }
 
-  async unreadSummary(actorUserId: string): Promise<UnreadSummaryResponse> {
+  async unreadSummary(actorUserId: string, includeArrival = false): Promise<UnreadSummaryResponse> {
     const actor = await this.internalActor(actorUserId);
     const [row] = await this.prisma.$queryRaw<{ count: number }[]>`
       SELECT count(*)::int AS "count"
@@ -253,7 +253,30 @@ export class MessagingService {
         AND (m."hiddenAt" IS NULL OR c."lastMessageAt" > m."hiddenAt")
         AND c."lastMessageSequence" > GREATEST(m."lastReadSequence", m."historyAfterSequence")
     `;
-    return { unreadConversationCount: row?.count ?? 0 };
+    const unreadConversationCount = row?.count ?? 0;
+    if (!includeArrival) return { unreadConversationCount };
+    // Independent of the read cursor: the open conversation can acknowledge
+    // an incoming message before the shell receives its next summary.
+    const [incoming] = await this.prisma.$queryRaw<{ id: string; createdAt: Date }[]>`
+      SELECT latest."id", latest."createdAt" FROM "ConversationMember" m
+      CROSS JOIN LATERAL (
+        SELECT msg."id", msg."createdAt" FROM "Message" msg
+        WHERE msg."conversationId" = m."conversationId"
+          AND msg."sequence" > m."historyAfterSequence"
+          AND msg."authorUserId" <> ${actor}::uuid
+          AND msg."archivedAt" IS NULL
+          AND (m."hiddenAt" IS NULL OR msg."createdAt" > m."hiddenAt")
+        ORDER BY msg."sequence" DESC LIMIT 1
+      ) latest
+      WHERE m."userId" = ${actor}::uuid AND m."status" = 'active' AND NOT m."muted"
+      ORDER BY latest."createdAt" DESC, latest."id" DESC LIMIT 1
+    `;
+    return {
+      unreadConversationCount,
+      latestIncoming: incoming
+        ? { id: incoming.id, createdAt: incoming.createdAt.toISOString() }
+        : null,
+    };
   }
 
   async hidePrivateConversation(

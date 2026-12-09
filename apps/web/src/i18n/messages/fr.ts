@@ -154,6 +154,14 @@ export const frMessages: Messages = {
     },
   },
   notificationCenter: {
+    viewAll: 'Tout afficher',
+    history: 'Historique des notifications',
+    actor: 'De {name}',
+    due: 'Échéance : {date}',
+    previous: 'Précédent',
+    next: 'Suivant',
+    soundOn: 'Son des messages et alertes activé',
+    soundOff: 'Son des messages et alertes désactivé',
     actionError: 'La mise à jour de la notification n’a pas abouti. Réessayez.',
     bell: 'Notifications',
     bellUnread: plural({
