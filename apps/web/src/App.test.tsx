@@ -1020,35 +1020,55 @@ describe('App', () => {
 
     const region = await screen.findByRole('region', { name: 'Public opportunity' });
     expect(region).toBeVisible();
-    expect(within(region).getByText('Draft')).toBeVisible();
-    expect(within(region).getByText('Application link disabled')).toBeVisible();
-    expect(within(region).getByText('Not listed on website')).toBeVisible();
+    expect(within(region).getByText('Closed')).toBeVisible();
+    expect(within(region).getByRole('button', { name: 'Copy public link' })).toBeDisabled();
+    expect(within(region).queryByRole('link', { name: 'Preview as candidate' })).toBeNull();
     expect(within(region).getByRole('combobox', { name: 'Job content language' })).toBeDisabled();
     expect(within(region).queryByRole('button', { name: /save public opportunity/i })).toBeNull();
-    expect(within(region).queryByRole('button', { name: /enable applications/i })).toBeNull();
-    expect(within(region).queryByRole('button', { name: /list on website/i })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Anyone with the link' })).toBeNull();
   });
 
-  it('requires publish permission for publication actions', async () => {
+  it.each(['manage', 'publish'])(
+    'withholds publication actions with only %s authority',
+    async (permission) => {
+      const fetchMock = mockMissionWorkspace([
+        'missions:view',
+        'public_opportunities:view',
+        'public_opportunities:' + permission,
+      ]);
+      await openMissionWorkspace('Mission Operator');
+      await openMissionPublicTab();
+      const region = await screen.findByRole('region', { name: 'Public opportunity' });
+      expect(within(region).getByText('Closed')).toBeVisible();
+      for (const name of ['Closed', 'Anyone with the link', 'Listed on the website']) {
+        expect(within(region).queryByRole('button', { name })).toBeNull();
+      }
+      expect(
+        Boolean(within(region).queryByRole('button', { name: /save public opportunity/i })),
+      ).toBe(permission === 'manage');
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+    },
+  );
+
+  it('opens a link-only offer with both manage and publish authority', async () => {
     const fetchMock = mockMissionWorkspace([
       'missions:view',
       'public_opportunities:view',
+      'public_opportunities:manage',
       'public_opportunities:publish',
     ]);
-
     await openMissionWorkspace('Mission Operator');
     await openMissionPublicTab();
-    fireEvent.click(await screen.findByRole('button', { name: /enable applications/i }));
-
-    expect(await screen.findByText('Application link enabled.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /save public opportunity/i })).toBeNull();
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:3000/v1/missions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/public-opportunity',
-      expect.objectContaining({
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'OPEN', applicationLinkEnabled: true }),
-      }),
+    fireEvent.click(await screen.findByRole('button', { name: 'Anyone with the link' }));
+    expect(await screen.findByText('Offer visibility updated.')).toBeVisible();
+    const patch = fetchMock.mock.calls.find(
+      ([url, init]) => requestUrl(url).endsWith('/public-opportunity') && init?.method === 'PATCH',
     );
+    expect(requestJsonBody(patch?.[1])).toEqual({
+      status: 'OPEN',
+      applicationLinkEnabled: true,
+      listedOnWebsite: false,
+    });
   });
 
   it('requires application-view permission to inspect public submissions', async () => {
@@ -1068,23 +1088,23 @@ describe('App', () => {
   });
 
   it('allows authorized mission users to save public opportunity configuration safely', async () => {
-    const fetchMock = mockMissionWorkspace([
-      'missions:view',
-      'public_opportunities:view',
-      'public_opportunities:manage',
-      'public_opportunities:publish',
-      'public_applications:view',
-    ]);
+    const fetchMock = mockMissionWorkspace(
+      [
+        'missions:view',
+        'public_opportunities:view',
+        'public_opportunities:manage',
+        'public_opportunities:publish',
+        'public_applications:view',
+      ],
+      { linkOpen: true },
+    );
     const missionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
     await openMissionWorkspace('Mission Operator');
     await openMissionPublicTab();
 
-    const link = await screen.findByRole('link', {
-      name: /http:\/\/localhost(?::3000)?\/opportunities\/synthetic-public-role/i,
-    });
-    expect(link).toBeVisible();
-    expect(link).not.toHaveTextContent(missionId);
+    const link = await screen.findByRole('link', { name: 'Preview as candidate' });
+    expect(link).toHaveAttribute('href', '/opportunities/synthetic-public-role');
 
     fireEvent.change(screen.getByDisplayValue('Synthetic public role'), {
       target: { value: 'Updated public role' },
@@ -1105,7 +1125,7 @@ describe('App', () => {
   });
 
   it('copies the slug-based public opportunity link without exposing mission identifiers', async () => {
-    mockMissionWorkspace(['missions:view', 'public_opportunities:view']);
+    mockMissionWorkspace(['missions:view', 'public_opportunities:view'], { linkOpen: true });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -1125,7 +1145,7 @@ describe('App', () => {
   });
 
   it('handles clipboard copy failures without crashing', async () => {
-    mockMissionWorkspace(['missions:view', 'public_opportunities:view']);
+    mockMissionWorkspace(['missions:view', 'public_opportunities:view'], { linkOpen: true });
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: vi.fn().mockRejectedValue(new Error('Clipboard unavailable')) },
@@ -2524,7 +2544,7 @@ async function openCommercialWorkspace(displayName: string): Promise<void> {
 
 function mockMissionWorkspace(
   permissions: string[],
-  options: { offerStatus?: string; placement?: null } = {},
+  options: { offerStatus?: string; placement?: null; linkOpen?: boolean } = {},
 ) {
   const mission = syntheticMission();
   const missionCandidate = syntheticMissionCandidate();
@@ -2541,7 +2561,10 @@ function mockMissionWorkspace(
   const confirmedPlacement = syntheticPlacement();
   let placement: ReturnType<typeof syntheticPlacement> | null =
     options.placement === null ? null : confirmedPlacement;
-  const publicOpportunity = syntheticPublicOpportunity();
+  const publicOpportunity = {
+    ...syntheticPublicOpportunity(),
+    ...(options.linkOpen ? { status: 'OPEN', applicationLinkEnabled: true } : {}),
+  };
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
 
