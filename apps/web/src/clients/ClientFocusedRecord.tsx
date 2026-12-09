@@ -6,14 +6,15 @@ import { ClientPortalStaff } from '../client-portal/ClientPortalStaff.js';
 import { clientCopy } from '../client-portal/copy.js';
 import { useI18n } from '../i18n/index.js';
 import { useRecordLeaveGuard } from '../navigation/use-record-leave-guard.js';
-import { Button, InlineMessage, StatusBadge } from '../ui/index.js';
+import { Button, InlineMessage } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { ClientAccess } from './client-access.js';
 import type {
   ClientProfileValues,
   ContactCreateValues,
   ContactProfileValues,
 } from './client-form.js';
-import { contactStatusLabelKey, contactStatusTone } from './client-labels.js';
+import { contactStatusLabelKey } from './client-labels.js';
 import { ClientRecordOverview } from './ClientRecordOverview.js';
 import { ClientRelatedMissions, type ClientMissionsLoad } from './ClientRelatedMissions.js';
 import { ClientRecordTabs, type ClientRecordTab } from './ClientRecordTabs.js';
@@ -392,9 +393,7 @@ function ClientContactsSection({
               {t('clients.lifecycle.contactArchivedNotice')}
             </InlineMessage>
           ) : null}
-          <StatusBadge tone={contactStatusTone(selectedContact.status)}>
-            {t(contactStatusLabelKey(selectedContact.status))}
-          </StatusBadge>
+          <RecordFact>{t(contactStatusLabelKey(selectedContact.status))}</RecordFact>
           {renderContactFields({
             disabled: !access.canUpdateContacts || archivedContact,
             onChange: onEditContactValuesChange,

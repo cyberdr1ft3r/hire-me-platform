@@ -23,6 +23,7 @@ import { trainingEn } from './training.en.js';
  * `HireMe` is a brand name and is not translated.
  */
 export const enMessages = {
+  recordMetadata: { status: 'Status' },
   staffDock: {
     title: 'Toolkit',
     journal: 'Journal',
@@ -1336,6 +1337,8 @@ export const enMessages = {
         other: '{count} assignees',
       }),
       owner: 'Owner: {name}',
+      ownerAssigneeYou: 'Owner and assignee: you',
+      ownerAssignee: 'Owner and assignee: {name}',
       ownedByYou: 'Owner: you',
       status: 'Status: {status}',
     },

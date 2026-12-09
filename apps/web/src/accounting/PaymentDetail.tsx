@@ -11,8 +11,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { getInvoiceSettlement } from '../api.js';
 import { CommercialOptionPicker } from '../commercial/CommercialOptionPicker.js';
 import { Button, InlineMessage, Select, StatusBadge, TextArea, TextField } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { AccountingAccess } from './accounting-access.js';
-import { recordStatusTone, settlementTone, useAccountingFormat } from './accounting-labels.js';
+import { settlementTone, useAccountingFormat } from './accounting-labels.js';
 import type {
   AccountingLoaders,
   AccountingSession,
@@ -172,9 +173,7 @@ function PaymentRecord({
         >
           {payment.reference}
         </h2>
-        <StatusBadge tone={recordStatusTone(payment.status)}>
-          {recordStatus(payment.status)}
-        </StatusBadge>
+        <RecordFact>{recordStatus(payment.status)}</RecordFact>
       </header>
 
       <dl className="accounting-facts">

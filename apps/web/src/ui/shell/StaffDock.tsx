@@ -25,6 +25,7 @@ import {
 import { useAliveRef, useVisibleInterval } from '../../messages/polling.js';
 import { conversationDeepLink } from '../../navigation/record-deep-links.js';
 import { Button } from '../Button.js';
+import type { useNotificationSound } from './notification-sound.js';
 import { journalMaxLength, requestJournal } from './staff-journal-api.js';
 
 import './staff-dock.css';
@@ -36,10 +37,7 @@ interface StaffDockProps {
   actorUserId: string;
   permissions: readonly string[];
   unreadCount: number;
-  sound?: Pick<
-    ReturnType<typeof import('./notification-sound.js').useNotificationSound>,
-    'enabled' | 'toggle'
-  >;
+  sound?: Pick<ReturnType<typeof useNotificationSound>, 'enabled' | 'toggle'>;
   inFullInbox?: boolean;
   refreshUnread: () => void;
   onNavigate: (path: string) => void;

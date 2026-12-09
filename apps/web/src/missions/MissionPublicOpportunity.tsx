@@ -5,7 +5,7 @@ import type {
   MissionSummary,
   PublicContentLanguage,
 } from '@hire-me/contracts';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 
 import { authoredContentLanguage, useI18n } from '../i18n/index.js';
 import {
@@ -26,10 +26,25 @@ import {
   nullableFormValue,
   optionalDateTimeFormValue,
 } from './mission-form.js';
-import { publicStatusLabelKey, publicStatusTone } from './mission-labels.js';
 import type { PublicOpportunitySectionState, SectionState } from './mission-state.js';
 
-export type PublicationChange = 'disableApplications' | 'enableApplications' | 'list' | 'unlist';
+const publicationChoices = ['closed', 'linkOnly', 'listed'] as const;
+
+export type PublicationChange = (typeof publicationChoices)[number];
+
+// Match the mission states accepted by the public opportunity endpoint.
+const publicMissionStates: ReadonlySet<MissionSummary['state']> = new Set([
+  'ACTIVE',
+  'JOB_DESCRIPTION_APPROVED',
+  'CANDIDATE_SOURCING',
+  'HR_PRESELECTION',
+  'HR_INTERVIEWS',
+  'TECHNICAL_TESTS',
+  'CANDIDATE_PRESENTATION',
+  'CLIENT_INTERVIEWS',
+  'FINAL_SELECTION',
+  'OFFER_SENT',
+]);
 
 export interface MissionPublicOpportunityModel {
   /** The editor's unsaved language choice; it belongs to one opportunity or draft mission. */
@@ -95,6 +110,7 @@ export function MissionPublicOpportunity({
       {section.status === 'ready' ? (
         <OpportunityDetail
           access={access}
+          mission={mission}
           model={model}
           opportunity={section.data}
           writable={writable}
@@ -160,104 +176,109 @@ function MissingPublicOpportunity({
 
 function OpportunityDetail({
   access,
+  mission,
   model,
   opportunity,
   writable,
   writesLocked,
 }: {
   access: MissionAccess;
+  mission: MissionSummary;
   model: MissionPublicOpportunityModel;
   opportunity: InternalPublicOpportunity;
   writable: boolean;
   writesLocked: boolean;
 }) {
   const { t } = useI18n();
+  const publicationId = useId();
   const path = publicOpportunityPath(opportunity);
-  const publish = writable && access.canPublishPublicOpportunity;
+  const publish =
+    writable && access.canManagePublicOpportunity && access.canPublishPublicOpportunity;
+  const mode: PublicationChange =
+    opportunity.status !== 'OPEN' || !opportunity.applicationLinkEnabled
+      ? 'closed'
+      : opportunity.listedOnWebsite
+        ? 'listed'
+        : 'linkOnly';
+  const now = Date.now();
+  const unavailable =
+    mode === 'closed'
+      ? 'closed'
+      : mission.archivedAt || opportunity.archivedAt || !publicMissionStates.has(mission.state)
+        ? 'mission'
+        : opportunity.publicationStartsAt && Date.parse(opportunity.publicationStartsAt) > now
+          ? 'scheduled'
+          : opportunity.applicationDeadline && Date.parse(opportunity.applicationDeadline) < now
+            ? 'expired'
+            : null;
 
   return (
     <div className="mission-group">
-      <p className="mission-badges">
-        <StatusBadge tone={publicStatusTone(opportunity.status)}>
-          {t(publicStatusLabelKey(opportunity.status))}
-        </StatusBadge>
-        <StatusBadge tone={opportunity.applicationLinkEnabled ? 'success' : 'neutral'}>
-          {opportunity.applicationLinkEnabled
-            ? t('missions.publicOpportunity.applicationsOpen')
-            : t('missions.publicOpportunity.applicationsClosed')}
-        </StatusBadge>
-        <StatusBadge tone={opportunity.listedOnWebsite ? 'success' : 'neutral'}>
-          {opportunity.listedOnWebsite
-            ? t('missions.publicOpportunity.listed')
-            : t('missions.publicOpportunity.unlisted')}
-        </StatusBadge>
-      </p>
-      <dl className="mission-summary">
-        <div className="mission-summary__item mission-summary__item--wide">
-          <dt>{t('missions.publicOpportunity.link')}</dt>
-          <dd className="mission-break">
-            <a href={path}>{`${window.location.origin}${path}`}</a>
-          </dd>
-        </div>
-      </dl>
-      <div className="mission-actions">
-        <a
-          className="ui-button ui-button--secondary ui-button--compact"
-          href={path}
-          rel="noreferrer"
-          target="_blank"
-        >
-          {t('missions.publicOpportunity.actions.openPreview')}
-        </a>
-        <Button onClick={() => model.onCopyLink(opportunity)} size="compact" variant="secondary">
-          {t('missions.publicOpportunity.actions.copyLink')}
-        </Button>
-      </div>
-      {publish ? (
-        <div className="mission-group">
-          <h4 className="mission-subtitle">{t('missions.publicOpportunity.publicationTitle')}</h4>
+      <div aria-labelledby={publicationId} className="mission-publication" role="group">
+        <h4 className="mission-subtitle" id={publicationId}>
+          {t('missions.publicOpportunity.publicationTitle')}
+        </h4>
+        {publish ? (
           <div className="mission-actions">
-            {opportunity.applicationLinkEnabled && opportunity.status === 'OPEN' ? (
+            {publicationChoices.map((choice) => (
               <Button
+                key={choice}
+                aria-pressed={choice === mode}
                 disabled={writesLocked}
-                onClick={() => model.onPublication('disableApplications')}
+                onClick={() => {
+                  if (choice !== mode) model.onPublication(choice);
+                }}
                 size="compact"
-                variant="secondary"
+                variant={choice === mode ? 'primary' : 'secondary'}
               >
-                {t('missions.publicOpportunity.actions.disableApplications')}
+                {t(`missions.publicOpportunity.publication.${choice}`)}
               </Button>
-            ) : (
-              <Button
-                disabled={writesLocked}
-                onClick={() => model.onPublication('enableApplications')}
-                size="compact"
-                variant="secondary"
-              >
-                {t('missions.publicOpportunity.actions.enableApplications')}
-              </Button>
-            )}
-            {opportunity.listedOnWebsite ? (
-              <Button
-                disabled={writesLocked}
-                onClick={() => model.onPublication('unlist')}
-                size="compact"
-                variant="secondary"
-              >
-                {t('missions.publicOpportunity.actions.unlist')}
-              </Button>
-            ) : (
-              <Button
-                disabled={writesLocked}
-                onClick={() => model.onPublication('list')}
-                size="compact"
-                variant="secondary"
-              >
-                {t('missions.publicOpportunity.actions.list')}
-              </Button>
-            )}
+            ))}
           </div>
+        ) : (
+          <p className="mission-badges">
+            <StatusBadge tone={unavailable ? 'neutral' : 'success'}>
+              {t(`missions.publicOpportunity.publication.${mode}`)}
+            </StatusBadge>
+          </p>
+        )}
+        <p className="mission-publication__hint" id={`${publicationId}-hint`} role="status">
+          {unavailable
+            ? t(`missions.publicOpportunity.unavailable.${unavailable}`)
+            : t(`missions.publicOpportunity.publicationHelp.${mode}`)}
+        </p>
+        <div className="mission-actions">
+          <Button
+            aria-describedby={`${publicationId}-hint`}
+            disabled={Boolean(unavailable) || writesLocked}
+            onClick={() => model.onCopyLink(opportunity)}
+            size="compact"
+            variant="secondary"
+          >
+            {t('missions.publicOpportunity.actions.copyLink')}
+          </Button>
+          {!unavailable ? (
+            <a
+              className="ui-button ui-button--secondary ui-button--compact"
+              href={path}
+              rel="noreferrer"
+              target="_blank"
+            >
+              {t('missions.publicOpportunity.actions.openPreview')}
+            </a>
+          ) : null}
         </div>
-      ) : null}
+        {!unavailable ? (
+          <dl className="mission-summary">
+            <div className="mission-summary__item mission-summary__item--wide">
+              <dt>{t('missions.publicOpportunity.link')}</dt>
+              <dd className="mission-break">
+                <a href={path}>{`${window.location.origin}${path}`}</a>
+              </dd>
+            </div>
+          </dl>
+        ) : null}
+      </div>
       <OpportunityEditor
         canEdit={writable && access.canManagePublicOpportunity}
         contentKey={opportunity.id}

@@ -20,6 +20,7 @@ import { trainingFr } from './training.fr.js';
  * `HireMe` is a brand name and stays untranslated.
  */
 export const frMessages: Messages = {
+  recordMetadata: { status: 'Statut' },
   staffDock: {
     title: 'Outils',
     journal: 'Journal',
@@ -1380,6 +1381,8 @@ export const frMessages: Messages = {
         other: '{count} personnes assignées',
       }),
       owner: 'Responsable : {name}',
+      ownerAssigneeYou: 'Responsable et assignataire : vous',
+      ownerAssignee: 'Responsable et assignataire : {name}',
       ownedByYou: 'Responsable : vous',
       status: 'Statut : {status}',
     },

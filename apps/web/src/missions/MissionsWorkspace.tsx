@@ -23,7 +23,6 @@ import {
   InlineMessage,
   RecordPage,
   Skeleton,
-  StatusBadge,
   WORKSPACE_SPLIT_MIN_REM,
   WorkspacePane,
   WorkspaceSurface,
@@ -59,10 +58,7 @@ import {
   canCreateOfferInState,
   isMissionWritable,
   isProcessWritable,
-  missionPriorityLabelKey,
-  missionPriorityTone,
   missionStateLabelKey,
-  missionStateTone,
 } from './mission-labels.js';
 import {
   hasActiveMissionFilters,
@@ -452,7 +448,7 @@ function MissionDetailPane({
   sideBySideMinRem: number;
   writesLocked: boolean;
 }) {
-  const { t } = useI18n();
+  const { formatNumber, t } = useI18n();
   const missionHeadingRef = useRef<HTMLHeadingElement>(null);
   const detail = model.detail;
 
@@ -554,14 +550,21 @@ function MissionDetailPane({
           {mission.title}
         </h2>
         <p className="mission-detail__client">{mission.clientName}</p>
-        <p className="mission-badges">
-          <StatusBadge tone={missionStateTone(mission.state)}>
-            {t(missionStateLabelKey(mission.state))}
-          </StatusBadge>
-          <StatusBadge tone={missionPriorityTone(mission.priority)}>
-            {t(missionPriorityLabelKey(mission.priority))}
-          </StatusBadge>
-        </p>
+        <dl className="mission-detail__facts">
+          <div>
+            <dt>{t('missions.detail.missionStatus')}</dt>
+            <dd>{t(missionStateLabelKey(mission.state))}</dd>
+          </div>
+          <div>
+            <dt>{t('missions.detail.positionsFilled')}</dt>
+            <dd>
+              {t('missions.detail.filledCount', {
+                filled: formatNumber(mission.filledPlacementCount),
+                total: formatNumber(mission.numberOfPositions),
+              })}
+            </dd>
+          </div>
+        </dl>
       </header>
       {mission.archivedAt !== null || mission.state === 'ARCHIVED' ? (
         <InlineMessage title={t('missions.detail.archivedNoticeTitle')} tone="info">

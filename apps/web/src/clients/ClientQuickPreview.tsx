@@ -2,8 +2,9 @@ import type { ClientSummary } from '@hire-me/contracts';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 import { useI18n } from '../i18n/index.js';
-import { Button, Drawer, StatusBadge } from '../ui/index.js';
-import { clientStatusLabelKey, clientStatusTone } from './client-labels.js';
+import { Button, Drawer } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
+import { clientStatusLabelKey } from './client-labels.js';
 
 function formatLocation(city: string | null, country: string | null, notRecorded: string): string {
   const parts = [city, country].filter(Boolean);
@@ -49,9 +50,7 @@ export function ClientQuickPreview({
       >
         <div className="client-preview client-preview--sheet" data-client-id={client.id}>
           <p className="client-preview__eyebrow">{t('clients.preview.eyebrow')}</p>
-          <StatusBadge tone={clientStatusTone(client.status)}>
-            {t(clientStatusLabelKey(client.status))}
-          </StatusBadge>
+          <RecordFact>{t(clientStatusLabelKey(client.status))}</RecordFact>
           <PreviewDetails client={client} />
         </div>
       </Drawer>
@@ -117,9 +116,7 @@ function PreviewPane({
           {client.name}
         </h2>
         <p className="client-preview__location">{location}</p>
-        <StatusBadge tone={clientStatusTone(client.status)}>
-          {t(clientStatusLabelKey(client.status))}
-        </StatusBadge>
+        <RecordFact>{t(clientStatusLabelKey(client.status))}</RecordFact>
       </div>
       <PreviewDetails client={client} />
       <div className="client-preview__actions">

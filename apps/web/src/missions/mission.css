@@ -118,6 +118,20 @@
   gap: var(--space-2);
 }
 
+.mission-publication {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-medium);
+}
+
+.mission-publication__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
 .mission-actions--row {
   flex-wrap: wrap;
   min-width: max-content;
@@ -191,6 +205,21 @@
   padding: var(--space-2) var(--space-3);
   text-align: start;
   vertical-align: middle;
+}
+
+.mission-directory__table .mission-directory__text--active,
+.mission-pipeline-text[data-tone='success'] {
+  color: var(--color-success);
+}
+
+.mission-directory__table .mission-directory__text--paused,
+.mission-pipeline-text[data-tone='warning'] {
+  color: var(--color-warning);
+}
+
+.mission-directory__table .mission-directory__text--urgent,
+.mission-pipeline-text[data-tone='danger'] {
+  color: var(--color-danger);
 }
 
 .mission-directory__table thead th {
@@ -559,6 +588,22 @@
 
 .mission-detail__client {
   color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.mission-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.mission-detail__facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-1);
+}
+
+.mission-detail__facts dd {
   margin: 0;
 }
 

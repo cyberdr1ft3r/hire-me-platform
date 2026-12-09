@@ -2,13 +2,10 @@ import type { CandidateSummary } from '@hire-me/contracts';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 import { useI18n } from '../i18n/index.js';
-import { Button, Drawer, StatusBadge } from '../ui/index.js';
+import { Button, Drawer } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import { formatCandidateLocation } from './candidate-format.js';
-import {
-  candidateSourceLabel,
-  candidateStatusLabelKey,
-  candidateStatusTone,
-} from './candidate-labels.js';
+import { candidateSourceLabel, candidateStatusLabelKey } from './candidate-labels.js';
 
 /**
  * A lightweight look at one directory row without leaving the directory.
@@ -62,9 +59,7 @@ export function CandidateQuickPreview({
           data-candidate-id={candidate.id}
         >
           <p className="candidate-preview__eyebrow">{t('candidate.preview.eyebrow')}</p>
-          <StatusBadge tone={candidateStatusTone(candidate.status)}>
-            {t(candidateStatusLabelKey(candidate.status))}
-          </StatusBadge>
+          <RecordFact>{t(candidateStatusLabelKey(candidate.status))}</RecordFact>
           <PreviewDetails candidate={candidate} />
         </div>
       </Drawer>
@@ -141,9 +136,7 @@ function PreviewPane({
           {candidate.displayName}
         </h2>
         <p className="candidate-preview__headline">{headline}</p>
-        <StatusBadge tone={candidateStatusTone(candidate.status)}>
-          {t(candidateStatusLabelKey(candidate.status))}
-        </StatusBadge>
+        <RecordFact>{t(candidateStatusLabelKey(candidate.status))}</RecordFact>
       </div>
       <PreviewDetails candidate={candidate} />
       <div className="candidate-preview__actions">

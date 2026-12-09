@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 
 import { useI18n } from '../i18n/index.js';
 import { isoToLocalInput } from '../tasks/task-datetime.js';
-import { Button, StatusBadge, TextField } from '../ui/index.js';
+import { Button, TextField } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { TrainingAccess } from './training-access.js';
 import {
   nextSessionStatuses,
@@ -11,7 +12,6 @@ import {
   sessionCancelable,
   sessionEditable,
   sessionReschedulable,
-  sessionStatusTone,
 } from './training-labels.js';
 import {
   scheduleWindowInvalid,
@@ -119,9 +119,7 @@ export function TrainingSessionDetail({
         >
           {session.title}
         </h3>
-        <StatusBadge tone={sessionStatusTone(session.status)}>
-          {t(`training.status.session.${session.status}`)}
-        </StatusBadge>
+        <RecordFact>{t(`training.status.session.${session.status}`)}</RecordFact>
       </header>
 
       <dl className="training-facts">

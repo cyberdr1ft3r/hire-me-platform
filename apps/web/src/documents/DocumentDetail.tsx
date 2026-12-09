@@ -3,13 +3,9 @@ import { useLayoutEffect, useRef, type FormEvent } from 'react';
 
 import { useI18n } from '../i18n/index.js';
 import { Button, InlineMessage, Select, StatusBadge, TextField } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { DocumentAccess } from './document-access.js';
-import {
-  DOCUMENT_VISIBILITIES,
-  documentSourceTone,
-  documentStatusTone,
-  friendlyFormat,
-} from './document-labels.js';
+import { DOCUMENT_VISIBILITIES, documentSourceTone, friendlyFormat } from './document-labels.js';
 import type { MetadataValues } from './document-state.js';
 import { ContextBreadcrumb } from './DocumentContextTrail.js';
 import { DocumentVersionHistory, useFileSize } from './DocumentVersionHistory.js';
@@ -71,9 +67,7 @@ export function DocumentDetail({
           {document.title}
         </h2>
         <div className="document-detail__badges">
-          <StatusBadge tone={documentStatusTone(document.status)}>
-            {t(`documents.status.${document.status}`)}
-          </StatusBadge>
+          <RecordFact>{t(`documents.status.${document.status}`)}</RecordFact>
           {current ? (
             <StatusBadge tone={documentSourceTone(current.source)}>
               {t(`documents.source.${current.source}`)}

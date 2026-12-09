@@ -15,6 +15,7 @@ import { useI18n } from '../i18n/index.js';
 import { SignInBrandPanel } from '../auth/SignInBrandPanel.js';
 import { PublicSite } from '../public-opportunities/PublicSite.js';
 import { Button, TextArea, TextField } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import { clientConfig, clientPortal, ClientPortalError, noResponse } from './api.js';
 import { clientCopy, type ClientCopy } from './copy.js';
 import './client-portal.css';
@@ -528,7 +529,7 @@ function ClientDashboard({ copy, locale }: { copy: ClientCopy; locale: string })
                     ) : null}
                   </div>
                   <div className="portal-home__metadata">
-                    <span className="portal-home__badge">{copy[selected.status]}</span>
+                    <RecordFact>{copy[selected.status]}</RecordFact>
                     <span>
                       {copy.updated}:{' '}
                       <time dateTime={selected.updatedAt}>

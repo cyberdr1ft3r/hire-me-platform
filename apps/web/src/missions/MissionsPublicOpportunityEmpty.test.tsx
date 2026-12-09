@@ -239,10 +239,9 @@ describe('Missions public opportunity empty state (Issue #114)', () => {
     await selectMission('Mission Alpha');
     fireEvent.click(await screen.findByRole('button', { name: 'Save public opportunity' }));
     expect(await screen.findByText('Public opportunity configuration saved.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Enable applications' })).toBeVisible();
-    expect(
-      screen.getByRole('link', { name: /\/opportunities\/synthetic-opportunity/ }),
-    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Anyone with the link' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Copy public link' })).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'Preview as candidate' })).toBeNull();
     expect(screen.queryByText('No public opportunity yet')).toBeNull();
   });
 
@@ -300,16 +299,62 @@ describe('Missions public opportunity empty state (Issue #114)', () => {
     expect(screen.getByText('No public opportunity yet')).toBeVisible();
   });
 
-  it('keeps publication controls available after creation', async () => {
+  it('changes visibility without requiring separate publication toggles', async () => {
     const data = worldWithMissions();
-    servePublic(data);
+    const calls = servePublic(data);
     render(<Panel permissions={PUBLIC_MANAGE} />);
 
     await selectMission('Mission Alpha');
     fireEvent.click(await screen.findByRole('button', { name: 'Save public opportunity' }));
-    const enable = await screen.findByRole('button', { name: 'Enable applications' });
-    fireEvent.click(enable);
-    expect(await screen.findByText('Application link enabled.')).toBeVisible();
-    expect(screen.getByText('Application link enabled')).toBeVisible();
+    const copy = await screen.findByRole('button', { name: 'Copy public link' });
+    expect(copy).toBeDisabled();
+
+    const choose = async (name: string) => {
+      const button = screen.getByRole('button', { name });
+      fireEvent.click(button);
+      await waitFor(() => expect(button).toHaveAttribute('aria-pressed', 'true'));
+    };
+    await choose('Anyone with the link');
+    expect(copy).toBeEnabled();
+    expect(screen.getByRole('link', { name: 'Preview as candidate' })).toHaveAttribute(
+      'href',
+      '/opportunities/synthetic-opportunity',
+    );
+    await choose('Listed on the website');
+    expect(data.publicOpportunities[MISSION_A_ID]).toMatchObject({
+      applicationLinkEnabled: true,
+      listedOnWebsite: true,
+      status: 'OPEN',
+    });
+    await choose('Closed');
+    expect(copy).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'Preview as candidate' })).toBeNull();
+    expect(screen.getByText('Open applications to share this offer.')).toBeVisible();
+    const patches = calls.filter((call) => call.method === 'PATCH');
+    expect(patches.slice(-3).map((call) => call.body)).toEqual([
+      { applicationLinkEnabled: true, listedOnWebsite: false, status: 'OPEN' },
+      { applicationLinkEnabled: true, listedOnWebsite: true, status: 'OPEN' },
+      { applicationLinkEnabled: false, listedOnWebsite: false },
+    ]);
+  });
+
+  it('shows why a scheduled offer cannot yet be shared to a read-only user', async () => {
+    const data = worldWithMissions();
+    data.publicOpportunities[MISSION_A_ID] = syntheticPublicOpportunity(MISSION_A_ID, {
+      status: 'OPEN',
+      applicationLinkEnabled: true,
+      listedOnWebsite: true,
+      publicationStartsAt: '2099-01-01T00:00:00.000Z',
+    });
+    servePublic(data);
+    render(<Panel permissions={PUBLIC_VIEW} />);
+
+    await selectMission('Mission Alpha');
+    expect(await screen.findByText('Listed on the website')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Listed on the website' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copy public link' })).toBeDisabled();
+    expect(
+      screen.getByText('The public link will work once the publication start time is reached.'),
+    ).toBeVisible();
   });
 });

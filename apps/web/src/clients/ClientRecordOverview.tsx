@@ -13,10 +13,11 @@ import {
   type CandidateMenuAction,
 } from '../candidates/CandidateActionMenu.js';
 import { useI18n } from '../i18n/index.js';
-import { Button, ContextualActions, InlineMessage, StatusBadge } from '../ui/index.js';
+import { Button, ContextualActions, InlineMessage } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { ClientAccess } from './client-access.js';
 import type { ClientProfileValues } from './client-form.js';
-import { clientStatusLabelKey, clientStatusTone } from './client-labels.js';
+import { clientStatusLabelKey } from './client-labels.js';
 import type { ClientFeedback } from './client-state.js';
 import { ClientProfileRead } from './ClientProfileRead.js';
 
@@ -129,9 +130,7 @@ export function ClientRecordOverview({
             {headline.length > 0 ? headline : t('clients.profile.noHeadline')}
           </p>
           <div className="client-detail__meta">
-            <StatusBadge tone={clientStatusTone(client.status)}>
-              {t(clientStatusLabelKey(client.status))}
-            </StatusBadge>
+            <RecordFact>{t(clientStatusLabelKey(client.status))}</RecordFact>
             <span>{t('clients.profile.updated', { date: formatDateTime(client.updatedAt) })}</span>
           </div>
         </div>

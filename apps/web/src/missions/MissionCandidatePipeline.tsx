@@ -3,14 +3,13 @@ import { useState, type FormEvent } from 'react';
 
 import { ListPagination } from '../clients/ListPagination.js';
 import { useI18n } from '../i18n/index.js';
-import { Button, InlineMessage, Select, StatusBadge, TextArea, TextField } from '../ui/index.js';
+import { Button, InlineMessage, Select, TextArea, TextField } from '../ui/index.js';
 import { ScrollTable, SectionStatus } from './MissionBits.js';
 import { MissionPicker, type LoadPickerOptions } from './MissionPicker.js';
 import type { MissionAccess } from './mission-access.js';
 import {
   MISSION_PRIORITIES,
   missionPriorityLabelKey,
-  missionPriorityTone,
   processStateLabelKey,
   processStateTone,
 } from './mission-labels.js';
@@ -105,17 +104,23 @@ export function MissionCandidatePipeline({
                             </button>
                           </th>
                           <td data-label={t('missions.pipeline.columns.state')}>
-                            <StatusBadge tone={processStateTone(process.state)}>
+                            <span
+                              className="mission-pipeline-text"
+                              data-tone={processStateTone(process.state)}
+                            >
                               {t(processStateLabelKey(process.state))}
-                            </StatusBadge>
+                            </span>
                           </td>
                           <td data-label={t('missions.pipeline.columns.responsible')}>
                             {process.responsibleRecruiterDisplayName}
                           </td>
                           <td data-label={t('missions.pipeline.columns.priority')}>
-                            <StatusBadge tone={missionPriorityTone(process.priority)}>
+                            <span
+                              className="mission-pipeline-text"
+                              data-tone={process.priority === 'URGENT' ? 'danger' : undefined}
+                            >
                               {t(missionPriorityLabelKey(process.priority))}
-                            </StatusBadge>
+                            </span>
                           </td>
                           <td data-label={t('missions.pipeline.columns.visibility')}>
                             <span className="mission-badges">
@@ -125,9 +130,9 @@ export function MissionCandidatePipeline({
                                   : t('missions.pipeline.internalOnly')}
                               </span>
                               {process.placementConfirmedAt ? (
-                                <StatusBadge tone="success">
+                                <span className="mission-pipeline-text" data-tone="success">
                                   {t('missions.pipeline.placementConfirmed')}
-                                </StatusBadge>
+                                </span>
                               ) : null}
                             </span>
                           </td>

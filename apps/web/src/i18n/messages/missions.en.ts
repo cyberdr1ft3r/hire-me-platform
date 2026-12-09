@@ -86,6 +86,9 @@ export const missionsEn = {
     unavailableTitle: 'Mission unavailable',
   },
   detail: {
+    missionStatus: 'Mission status',
+    positionsFilled: 'Positions filled',
+    filledCount: '{filled} of {total}',
     archivedNoticeTitle: 'Archived mission',
     archivedNotice: 'This mission is archived. Its records are read-only and keep their history.',
     nav: {
@@ -438,7 +441,7 @@ export const missionsEn = {
       disableApplications: 'Disable applications',
       enableApplications: 'Enable applications',
       list: 'List on website',
-      openPreview: 'Open public preview',
+      openPreview: 'Preview as candidate',
       unlist: 'Unlist from website',
     },
     applicationsClosed: 'Application link disabled',
@@ -482,7 +485,24 @@ export const missionsEn = {
     },
     link: 'Public link',
     listed: 'Listed on website',
-    publicationTitle: 'Publication',
+    publicationTitle: 'Who can see this offer?',
+    publication: {
+      closed: 'Closed',
+      linkOnly: 'Anyone with the link',
+      listed: 'Listed on the website',
+    },
+    publicationHelp: {
+      closed: 'Open applications to share this offer.',
+      linkOnly:
+        'Candidates can open the link, but this offer does not appear on the public jobs page.',
+      listed: 'Candidates can find this offer on the public jobs page or open the direct link.',
+    },
+    unavailable: {
+      closed: 'Open applications to share this offer.',
+      mission: 'This mission’s current status prevents the public link from opening.',
+      scheduled: 'The public link will work once the publication start time is reached.',
+      expired: 'The application deadline has passed. Update it before sharing this offer.',
+    },
     region: 'Public opportunity',
     title: 'Public opportunity',
     unlisted: 'Not listed on website',
@@ -548,6 +568,7 @@ export const missionsEn = {
     publicListed: 'Opportunity listed on the website.',
     publicSaved: 'Public opportunity configuration saved.',
     publicUnlisted: 'Opportunity unlisted from the website.',
+    publicVisibilitySaved: 'Offer visibility updated.',
     statusChanged: 'Mission moved to {label}.',
     successTitle: 'Done',
     updated: 'Mission updated.',

@@ -279,6 +279,8 @@ describe('Task board', () => {
       id: '22222222-2222-4222-8222-000000000004',
       status: 'BLOCKED' as const,
       title: 'Blocked task',
+      priority: 'NORMAL' as const,
+      blockingReason: 'Awaiting client approval',
     },
     {
       ...taskSummary,
@@ -322,6 +324,8 @@ describe('Task board', () => {
     const card = screen.getByRole('button', { name: 'Blocked task' });
     card.focus();
     expect(card).toHaveFocus();
+    expect(card.closest('h3')?.nextElementSibling).toHaveTextContent('Awaiting client approval');
+    expect(within(card.closest('article')!).queryByText('Normal')).toBeNull();
     fireEvent.click(card);
     expect(onSelect).toHaveBeenCalledWith('22222222-2222-4222-8222-000000000004');
   });
@@ -334,7 +338,7 @@ describe('Task board', () => {
     expect(within(card).getByText('Status: To do')).toBeInTheDocument();
     expect(within(card).getByText('Urgent')).toBeVisible();
     expect(within(card).getByText(/Overdue/)).toBeVisible();
-    expect(within(card).getByText('Assigned to you')).toBeVisible();
+    expect(within(card).getByText('Owner and assignee: you')).toBeVisible();
   });
 
   it('switches one column at a time on narrow screens without losing the others', () => {

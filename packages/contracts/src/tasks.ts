@@ -107,6 +107,7 @@ export const TaskEventSchema = z.object({
 });
 
 export const TaskSummarySchema = z.object({
+  blockingReason: z.string().nullable().optional(),
   id: z.string().uuid(),
   title: z.string(),
   description: z.string().nullable(),

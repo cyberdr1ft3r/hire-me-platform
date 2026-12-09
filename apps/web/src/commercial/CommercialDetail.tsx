@@ -5,6 +5,7 @@ type CommercialLine = NonNullable<QuotationDetail['lines']>[number];
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { Button, InlineMessage, Skeleton, StatusBadge, TextArea, TextField } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { CommercialAccess } from './commercial-access.js';
 import {
   actionAcceptsReason,
@@ -13,7 +14,6 @@ import {
   commercialChain,
   followUpKinds,
   lifecycleActions,
-  statusTone,
   type CommercialDetail,
   type CommercialKind,
   type CommercialStatus,
@@ -345,9 +345,7 @@ function RecordDetail({
           {record.reference}
         </h2>
         <div className="commercial-detail__badges">
-          <StatusBadge tone={statusTone(record.status)}>
-            {format.status(kind, record.status)}
-          </StatusBadge>
+          <RecordFact>{format.status(kind, record.status)}</RecordFact>
           {detail.kind === 'contract' ? (
             <StatusBadge>{t(`commercial.businessType.${detail.record.businessType}`)}</StatusBadge>
           ) : null}

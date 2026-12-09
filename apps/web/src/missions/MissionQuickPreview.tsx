@@ -2,13 +2,8 @@ import type { MissionSummary } from '@hire-me/contracts';
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
 
 import { useI18n } from '../i18n/index.js';
-import { Button, Drawer, StatusBadge } from '../ui/index.js';
-import {
-  missionPriorityLabelKey,
-  missionPriorityTone,
-  missionStateLabelKey,
-  missionStateTone,
-} from './mission-labels.js';
+import { Button, Drawer } from '../ui/index.js';
+import { missionPriorityLabelKey, missionStateLabelKey } from './mission-labels.js';
 
 /**
  * A lightweight look at one directory row without leaving the directory.
@@ -55,7 +50,6 @@ export function MissionQuickPreview({
       >
         <div className="mission-preview mission-preview--sheet" data-mission-id={mission.id}>
           <p className="mission-preview__eyebrow">{t('missions.preview.eyebrow')}</p>
-          <PreviewBadges mission={mission} />
           <PreviewDetails mission={mission} />
         </div>
       </Drawer>
@@ -113,7 +107,6 @@ function PreviewPane({
           {mission.title}
         </h2>
         <p className="mission-preview__client">{mission.clientName}</p>
-        <PreviewBadges mission={mission} />
       </div>
       <PreviewDetails mission={mission} />
       <div className="mission-preview__actions">
@@ -123,25 +116,13 @@ function PreviewPane({
   );
 }
 
-function PreviewBadges({ mission }: { mission: MissionSummary }) {
-  const { t } = useI18n();
-  return (
-    <p className="mission-badges">
-      <StatusBadge tone={missionStateTone(mission.state)}>
-        {t(missionStateLabelKey(mission.state))}
-      </StatusBadge>
-      <StatusBadge tone={missionPriorityTone(mission.priority)}>
-        {t(missionPriorityLabelKey(mission.priority))}
-      </StatusBadge>
-    </p>
-  );
-}
-
 /** Ordinary mission summary fields the row carries; never commercial terms. */
 function PreviewDetails({ mission }: { mission: MissionSummary }) {
   const { formatDate, formatNumber, t } = useI18n();
   const notRecorded = t('missions.notRecorded');
   const facts: [string, string | null][] = [
+    [t('missions.detail.missionStatus'), t(missionStateLabelKey(mission.state))],
+    [t('missions.profile.fields.priority'), t(missionPriorityLabelKey(mission.priority))],
     [
       t('missions.profile.fields.positions'),
       t('missions.profile.positionsValue', {

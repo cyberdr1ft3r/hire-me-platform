@@ -114,24 +114,41 @@ it('chimes once on a new incoming identity even if already read, and silently ba
   let count = 2;
   let sequence = 1;
   const onIncoming = vi.fn();
-  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({
-    unreadConversationCount: count,
-    latestIncoming: { id: '11111111-1111-4111-8111-111111111111', createdAt: new Date(sequence*1000).toISOString() },
-  })));
-  const {result} = renderHook(()=>useMessagingUnreadSummary({principal:'actor', accessToken:'fixture',enabled:true,onIncoming}));
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify({
+          unreadConversationCount: count,
+          latestIncoming: {
+            id: '11111111-1111-4111-8111-' + String(sequence).padStart(12, '0'),
+            createdAt: new Date(sequence * 1000).toISOString(),
+          },
+        }),
+      ),
+    ),
+  );
+  const { result } = renderHook(() =>
+    useMessagingUnreadSummary({
+      principal: 'actor',
+      accessToken: 'fixture',
+      enabled: true,
+      onIncoming,
+    }),
+  );
   await flush();
   count = 4;
   await advance(UNREAD_SUMMARY_POLL_MS);
   expect(onIncoming).not.toHaveBeenCalled();
   count = 0;
   sequence++;
-  await act(async()=>result.current.refresh());
+  act(() => result.current.refresh());
+  await flush();
   expect(result.current.count).toBe(0);
   await advance(UNREAD_SUMMARY_POLL_MS);
   expect(onIncoming).toHaveBeenCalledTimes(1);
-  act(()=>setDocumentVisibility('hidden'));
+  act(() => setDocumentVisibility('hidden'));
   sequence++;
-  act(()=>setDocumentVisibility('visible'));
+  act(() => setDocumentVisibility('visible'));
   await flush();
   expect(onIncoming).toHaveBeenCalledTimes(1);
 });

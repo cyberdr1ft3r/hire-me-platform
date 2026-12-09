@@ -26,6 +26,7 @@ import {
   TextArea,
   TextField,
 } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { AccountingAccess } from './accounting-access.js';
 import { recordStatusTone, useAccountingFormat } from './accounting-labels.js';
 import type { AccountingLoaders, AccountingWriteAction, AreaProps } from './accounting-session.js';
@@ -901,9 +902,7 @@ function ExpenseRecord({
         >
           {expense.reference}
         </h2>
-        <StatusBadge tone={recordStatusTone(expense.status)}>
-          {recordStatus(expense.status)}
-        </StatusBadge>
+        <RecordFact>{recordStatus(expense.status)}</RecordFact>
       </header>
 
       <dl className="accounting-facts">

@@ -2255,6 +2255,7 @@ export class TasksService {
       id: task.id,
       title: task.title,
       description: task.description,
+      blockingReason: task.status === TaskStatus.BLOCKED ? task.blockingReason : null,
       status: task.status,
       priority: task.priority,
       startAt: task.startAt?.toISOString() ?? null,

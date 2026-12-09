@@ -84,6 +84,9 @@ export const missionsFr: Messages['missions'] = {
     unavailableTitle: 'Mission indisponible',
   },
   detail: {
+    missionStatus: 'Statut de la mission',
+    positionsFilled: 'Postes pourvus',
+    filledCount: '{filled} sur {total}',
     archivedNoticeTitle: 'Mission archivée',
     archivedNotice:
       'Cette mission est archivée. Ses données sont en lecture seule et conservent leur historique.',
@@ -445,7 +448,7 @@ export const missionsFr: Messages['missions'] = {
       disableApplications: 'Désactiver les candidatures',
       enableApplications: 'Activer les candidatures',
       list: 'Publier sur le site',
-      openPreview: 'Ouvrir l’aperçu public',
+      openPreview: 'Aperçu côté candidat',
       unlist: 'Retirer du site',
     },
     applicationsClosed: 'Lien de candidature désactivé',
@@ -489,7 +492,25 @@ export const missionsFr: Messages['missions'] = {
     },
     link: 'Lien public',
     listed: 'Publiée sur le site',
-    publicationTitle: 'Publication',
+    publicationTitle: 'Qui peut voir cette annonce ?',
+    publication: {
+      closed: 'Fermée',
+      linkOnly: 'Toute personne ayant le lien',
+      listed: 'Affichée sur le site',
+    },
+    publicationHelp: {
+      closed: 'Ouvrez les candidatures pour partager cette annonce.',
+      linkOnly:
+        'Les candidats peuvent ouvrir le lien, mais l’annonce n’apparaît pas sur la page des offres.',
+      listed:
+        'Les candidats peuvent retrouver cette annonce sur la page des offres ou ouvrir le lien direct.',
+    },
+    unavailable: {
+      closed: 'Ouvrez les candidatures pour partager cette annonce.',
+      mission: 'Le statut actuel de la mission empêche l’ouverture du lien public.',
+      scheduled: 'Le lien public sera accessible à partir de la date de publication.',
+      expired: 'La date limite de candidature est passée. Modifiez-la avant de partager l’annonce.',
+    },
     region: 'Annonce publique',
     title: 'Annonce publique',
     unlisted: 'Non publiée sur le site',
@@ -560,6 +581,7 @@ export const missionsFr: Messages['missions'] = {
     publicListed: 'Annonce publiée sur le site.',
     publicSaved: 'Configuration de l’annonce publique enregistrée.',
     publicUnlisted: 'Annonce retirée du site.',
+    publicVisibilitySaved: 'Visibilité de l’annonce mise à jour.',
     statusChanged: 'Mission passée au statut « {label} ».',
     successTitle: 'Terminé',
     updated: 'Mission mise à jour.',

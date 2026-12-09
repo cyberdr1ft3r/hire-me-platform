@@ -7,6 +7,7 @@ import {
   primaryContextField,
   taskContextFieldLabelKey,
   taskStatusLabelKey,
+  taskPriorityLabelKey,
 } from './task-labels.js';
 import {
   TASK_BOARD_COLUMNS,
@@ -14,7 +15,7 @@ import {
   type TaskBoardState,
   type TaskColumnState,
 } from './task-state.js';
-import { DueLabel, PriorityBadge } from './TaskBits.js';
+import { DueLabel } from './TaskBits.js';
 
 export interface TaskBoardProps {
   board: TaskBoardState;
@@ -191,6 +192,9 @@ export function TaskCard({
   // every card wrap, so ownership by the viewer is stated as "you".
   const ownedByMe = task.ownerUserId === currentUserId;
 
+  const ownerIsOnlyAssignee =
+    task.assigneeUserIds.length === 1 && task.assigneeUserIds[0] === task.ownerUserId;
+
   return (
     <article className="task-card" data-selected={selected || undefined}>
       <h3 className="task-card__title">
@@ -205,26 +209,41 @@ export function TaskCard({
           {task.title}
         </button>
       </h3>
+      {task.status === 'BLOCKED' && task.blockingReason?.trim() ? (
+        <p className="task-card__blocker">{task.blockingReason}</p>
+      ) : null}
       <span className="sr-only">
         {t('task.card.status', { status: t(taskStatusLabelKey(task.status)) })}
       </span>
       <div className="task-card__meta">
-        <PriorityBadge priority={task.priority} />
+        {task.priority !== 'NORMAL' ? (
+          <span className="task-card__priority" data-priority={task.priority}>
+            {t(taskPriorityLabelKey(task.priority))}
+          </span>
+        ) : null}
         <DueLabel dueAt={task.dueAt} status={task.status} />
       </div>
       <p className="task-card__people">
-        {ownedByMe ? (
+        {ownerIsOnlyAssignee && (ownedByMe || task.ownerDisplayName) ? (
+          <span>
+            {ownedByMe
+              ? t('task.card.ownerAssigneeYou')
+              : t('task.card.ownerAssignee', { name: task.ownerDisplayName! })}
+          </span>
+        ) : ownedByMe ? (
           <span>{t('task.card.ownedByYou')}</span>
         ) : task.ownerDisplayName ? (
           <span>{t('task.card.owner', { name: task.ownerDisplayName })}</span>
         ) : null}
-        <span>
-          {assignedToMe
-            ? t('task.card.assignedToYou')
-            : task.assigneeUserIds.length === 0
-              ? t('task.card.noAssignee')
-              : t('task.card.assignees', { count: task.assigneeUserIds.length })}
-        </span>
+        {!(ownerIsOnlyAssignee && (ownedByMe || task.ownerDisplayName)) ? (
+          <span>
+            {assignedToMe
+              ? t('task.card.assignedToYou')
+              : task.assigneeUserIds.length === 0
+                ? t('task.card.noAssignee')
+                : t('task.card.assignees', { count: task.assigneeUserIds.length })}
+          </span>
+        ) : null}
       </p>
       {contextField ? (
         <p className="task-card__context">{t(taskContextFieldLabelKey(contextField))}</p>
