@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { I18nProvider } from '../i18n/index.js';
+import { switchUiLanguage } from '../test/language-control.js';
 import { LanguageSelect } from '../ui/shell/LanguageSelect.js';
 import { ReportingTrends } from './ReportingTrends.js';
 
@@ -92,7 +93,7 @@ describe('ReportingTrends visible axis', () => {
     const axis = document.querySelector('.reporting-trends__axis');
     expect(axis?.textContent).toMatch(/1 Jun/);
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
 
     expect(axis?.textContent).toMatch(/1 juin/);
     expect(axis?.textContent).toMatch(/22 juin/);

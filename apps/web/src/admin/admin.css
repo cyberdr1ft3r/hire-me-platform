@@ -1,0 +1,301 @@
+.admin-workspace {
+  max-width: var(--layout-content-max);
+}
+
+.admin-section-nav {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.admin-section-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-section-nav a {
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-secondary);
+  display: block;
+  font-weight: var(--font-weight-semibold);
+  min-height: var(--control-height-public);
+  padding: var(--space-2) var(--space-3);
+  text-decoration: none;
+}
+
+.admin-section-nav a:hover {
+  color: var(--color-brand);
+}
+
+.admin-section-nav a[aria-current='page'] {
+  border-bottom-color: var(--color-brand);
+  color: var(--color-brand);
+}
+
+.admin-section-nav a:focus-visible {
+  border-radius: var(--radius-small);
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.admin-section,
+.admin-section__heading,
+.admin-access-grid,
+.admin-role-catalog {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.admin-section__heading {
+  gap: var(--space-2);
+}
+
+.admin-section__heading :where(h2, p) {
+  margin: 0;
+}
+
+.admin-grid {
+  align-items: start;
+}
+
+.admin-role-list,
+.admin-session-list {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0;
+  padding: 0;
+}
+
+.admin-role-list li,
+.admin-session-list li {
+  align-items: center;
+  border-bottom: var(--border-width) solid var(--color-border);
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding-block: var(--space-2);
+}
+
+.admin-access-grid > section + section {
+  border-top: var(--border-width) solid var(--color-border);
+  padding-top: var(--space-5);
+}
+
+.admin-role-catalog {
+  align-items: start;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.admin-role-summary {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-small);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.admin-role-summary :where(h4, p) {
+  margin: 0;
+}
+
+.admin-role-summary p {
+  color: var(--color-text-secondary);
+}
+
+.admin-permission-groups,
+.admin-permission-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.admin-access-disclosure > :where(.admin-permission-groups, .admin-permission-list) {
+  margin-top: var(--space-2);
+}
+
+.admin-permission-list {
+  list-style: none;
+  margin-bottom: 0;
+  padding: 0;
+}
+
+.admin-permission-list li {
+  border-top: var(--border-width) solid var(--color-border);
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+}
+
+.admin-permission-list code {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-2);
+}
+
+.admin-access-disclosure {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-small);
+  padding: 0 var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.admin-access-disclosure > summary {
+  cursor: pointer;
+  font-weight: var(--font-weight-semibold);
+  min-block-size: var(--control-height-public);
+  padding-block: var(--space-3);
+}
+
+.admin-access-disclosure[open] {
+  padding-bottom: var(--space-3);
+}
+
+.admin-access-disclosure > summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+}
+
+@media (max-width: 40rem) {
+  .admin-section-nav a {
+    padding-inline: var(--space-3);
+  }
+}
+
+.admin-workspace.ui-page-shell {
+  gap: var(--space-3);
+}
+
+.admin-workspace.ui-page-shell > .ui-page-header {
+  margin-block-end: 0;
+  padding-block: 0;
+}
+
+/* Use the desktop width before asking users to scroll through page chrome. */
+@media (min-width: 70rem) and (pointer: fine) {
+  .admin-workspace.ui-page-shell:has(> .admin-section-nav) {
+    align-items: end;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+  }
+
+  .admin-workspace > .ui-page-header {
+    align-self: center;
+  }
+
+  .admin-workspace > .ui-page-header h1 {
+    margin: 0;
+  }
+
+  .admin-workspace > .ui-page-shell__content {
+    grid-column: 1 / -1;
+    border-block-start: var(--border-width) solid var(--color-border);
+    padding-block-start: var(--space-3);
+  }
+
+  .admin-workspace > .admin-section-nav {
+    border: 0;
+  }
+
+  .admin-section-nav a {
+    font-size: var(--font-size-3);
+    min-height: var(--control-height-standard);
+  }
+
+  .admin-users > .admin-users__heading > .admin-section__heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+}
+
+/* Desktop user management has its own visual scale; the shell and mobile stay unchanged. */
+@media (min-width: 56.3125rem) and (pointer: fine) {
+  .admin-workspace:has(.admin-users) {
+    zoom: 0.75;
+  }
+}
+
+.admin-users__activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-users__activity-list li {
+  display: grid;
+  gap: var(--space-1);
+  padding-block: var(--space-3);
+  border-block-end: var(--border-width) solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.admin-users__activity-list li:last-child {
+  border-block-end: 0;
+}
+
+.admin-users__activity-list :where(span, p) {
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.admin-users__invite-option {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--hit-target-min);
+}
+
+.admin-security__filters,
+.admin-security__events > li {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-medium);
+  background: var(--color-surface);
+  padding: var(--space-4);
+}
+.admin-security__filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  gap: var(--space-3);
+}
+.admin-security__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.admin-security__filters > [role='alert'] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.admin-security__events {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.admin-security__events li {
+  overflow-wrap: anywhere;
+}
+.admin-security__event {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.admin-security__event time,
+.admin-security__people dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-3);
+}
+.admin-security__people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: var(--space-2) 0 0;
+}
+.admin-security__people dd {
+  margin: 0;
+}

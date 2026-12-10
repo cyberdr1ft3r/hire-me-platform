@@ -236,7 +236,13 @@ export const GroupLeaveResponseSchema = z.object({ left: z.literal(true) }).stri
 export const ConversationHideResponseSchema = z.object({ hidden: z.literal(true) }).strict();
 
 export const UnreadSummaryResponseSchema = z
-  .object({ unreadConversationCount: z.number().int().min(0) })
+  .object({
+    unreadConversationCount: z.number().int().min(0),
+    latestIncoming: z
+      .object({ id: z.string().uuid(), createdAt: z.string().datetime() })
+      .nullable()
+      .optional(),
+  })
   .strict();
 
 // --- Messages ----------------------------------------------------------------

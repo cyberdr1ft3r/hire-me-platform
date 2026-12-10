@@ -19,8 +19,6 @@ export const accountingEn = {
       quotation: 'Quotation',
     },
     chainLabel: 'From quotation to payment',
-    description:
-      'Record client payments and settle them against issued invoices, track expenses, and read client balances and profitability.',
     eyebrow: 'Business',
     title: 'Accounting',
   },

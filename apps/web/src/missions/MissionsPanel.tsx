@@ -50,6 +50,7 @@ import {
   listClients,
   listEvaluations,
   listInternalPublicApplications,
+  downloadSubmittedCv,
   listInterviews,
   listMissionAssignmentUserOptions,
   listMissionAssignments,
@@ -2086,23 +2087,15 @@ export function MissionsPanel({
     if (!access.canPublishPublicOpportunity) {
       return;
     }
-    const changes: Record<
-      PublicationChange,
-      [InternalPublicOpportunityUpdateRequest, PlainMessageKey]
-    > = {
-      disableApplications: [
-        { applicationLinkEnabled: false },
-        'missions.feedback.publicApplicationsDisabled',
-      ],
-      enableApplications: [
-        { status: 'OPEN', applicationLinkEnabled: true },
-        'missions.feedback.publicApplicationsEnabled',
-      ],
-      list: [{ listedOnWebsite: true }, 'missions.feedback.publicListed'],
-      unlist: [{ listedOnWebsite: false }, 'missions.feedback.publicUnlisted'],
+    if (!access.canManagePublicOpportunity) {
+      return;
+    }
+    const input: InternalPublicOpportunityUpdateRequest = {
+      applicationLinkEnabled: change !== 'closed',
+      listedOnWebsite: change === 'listed',
+      ...(change === 'closed' ? {} : { status: 'OPEN' }),
     };
-    const [input, key] = changes[change];
-    publicWrite(input, key, false);
+    publicWrite(input, 'missions.feedback.publicVisibilitySaved', false);
   }
 
   async function handleCopyLink(opportunity: InternalPublicOpportunity): Promise<void> {
@@ -2214,6 +2207,11 @@ export function MissionsPanel({
         },
         detail,
         lifecycle: { onArchive: handleArchive, onClose: handleClose, onMove: handleMove },
+        onDownloadApplicationCv:
+          readyMission && permissions.includes('documents:download')
+            ? (applicationId: string) =>
+                downloadSubmittedCv(accessToken, readyMission.id, applicationId)
+            : undefined,
         onRetryApplications: () => {
           if (readyMission) {
             void loadApplications(readyMission.id, captureMissionContext(readyMission.id), false);

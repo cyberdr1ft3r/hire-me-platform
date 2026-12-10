@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { RequestContext } from '../auth/auth.types.js';
+import type { Prisma } from '../persistence/prisma/generated-client.js';
 import { PrismaService } from '../persistence/prisma/prisma.service.js';
 
 @Injectable()
@@ -21,8 +22,9 @@ export class AdminAuditService {
       entityId?: string;
       metadataSummary: string;
     },
+    db: PrismaService | Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
-    await this.prisma.auditLog.create({
+    await db.auditLog.create({
       data: {
         action,
         entityType: options.entityType,

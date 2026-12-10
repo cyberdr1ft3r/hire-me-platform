@@ -3,14 +3,14 @@ import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 
 import { useI18n } from '../i18n/index.js';
 import { useStackedMasterDetailReveal } from '../layout/index.js';
-import { Button, EmptyState, InlineMessage, Skeleton, StatusBadge } from '../ui/index.js';
+import { Button, EmptyState, InlineMessage, Skeleton } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { CandidateAccess } from './candidate-access.js';
 import { formatCandidateLocation } from './candidate-format.js';
 import {
   CANDIDATE_LIFECYCLE_TARGETS,
   candidateFailureLabelKey,
   candidateStatusLabelKey,
-  candidateStatusTone,
   lifecycleActionLabelKey,
 } from './candidate-labels.js';
 import type {
@@ -252,9 +252,7 @@ function CandidateRecord({
             {headline.length > 0 ? headline.join(' · ') : t('candidate.profile.noHeadline')}
           </p>
           <div className="candidate-detail__meta">
-            <StatusBadge tone={candidateStatusTone(candidate.status)}>
-              {t(candidateStatusLabelKey(candidate.status))}
-            </StatusBadge>
+            <RecordFact>{t(candidateStatusLabelKey(candidate.status))}</RecordFact>
             <span>
               {t('candidate.profile.updated', { date: formatDateTime(candidate.updatedAt) })}
             </span>

@@ -1,0 +1,122 @@
+.hireme-language {
+  display: inline-grid;
+  position: relative;
+  inline-size: max-content;
+}
+
+.hireme-language__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-block-size: calc(var(--space-8) + var(--space-1));
+  padding-inline: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  color: var(--color-wordmark);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-3);
+  font-weight: var(--font-weight-semibold);
+}
+
+.hireme-language__trigger:hover,
+.hireme-language__trigger[aria-expanded='true'] {
+  background: var(--color-brand-subtle);
+  border-color: var(--color-border-strong);
+}
+
+.hireme-language svg {
+  flex: none;
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+
+.hireme-language .hireme-language__chevron {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}
+
+.hireme-language__trigger[aria-expanded='true'] .hireme-language__chevron {
+  transform: rotate(180deg);
+}
+
+.hireme-language__panel {
+  position: absolute;
+  z-index: 8;
+  inset-block-start: calc(100% + var(--space-2));
+  inset-inline-end: 0;
+  inline-size: 10rem;
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-large);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+  list-style: none;
+}
+
+.hireme-language__panel button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  inline-size: 100%;
+  min-block-size: var(--hit-target-min);
+  padding-inline: var(--space-3);
+  border: 0;
+  border-radius: var(--radius-medium);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-3);
+  text-align: start;
+}
+
+.hireme-language__panel button[aria-pressed='true'] {
+  background: var(--color-brand-subtle);
+  color: var(--color-wordmark);
+  font-weight: var(--font-weight-semibold);
+}
+
+.hireme-language__panel button:hover {
+  background: var(--color-brand-subtle-hover);
+}
+
+.hireme-language button:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus);
+  outline-offset: var(--space-0-5);
+}
+
+:is(.login-language, .public-site__language, .app-shell__brand) .hireme-language__trigger {
+  min-block-size: var(--hit-target-min);
+}
+
+.app-shell__brand-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.app-shell__brand .hireme-language__value {
+  display: none;
+}
+
+@media (max-width: 48rem), (pointer: coarse) {
+  .hireme-language__trigger {
+    min-block-size: var(--hit-target-min);
+  }
+
+  .hireme-language__value {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .hireme-language__panel button[aria-pressed='true'] {
+    outline: var(--border-width) solid ButtonText;
+    outline-offset: calc(-1 * var(--border-width));
+  }
+}

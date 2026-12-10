@@ -2,13 +2,8 @@ import type { MissionSummary } from '@hire-me/contracts';
 
 import { ListPagination } from '../clients/ListPagination.js';
 import { useI18n } from '../i18n/index.js';
-import { Button, EmptyState, InlineMessage, Skeleton, StatusBadge } from '../ui/index.js';
-import {
-  missionPriorityLabelKey,
-  missionPriorityTone,
-  missionStateLabelKey,
-  missionStateTone,
-} from './mission-labels.js';
+import { Button, EmptyState, InlineMessage, Skeleton } from '../ui/index.js';
+import { missionPriorityLabelKey, missionStateLabelKey } from './mission-labels.js';
 import type { MissionListState } from './mission-state.js';
 
 /**
@@ -115,6 +110,8 @@ export function MissionDirectory({
         <tbody>
           {list.missions.map((mission) => {
             const previewed = mission.id === previewId;
+            const stateLabel = t(missionStateLabelKey(mission.state));
+            const priorityLabel = t(missionPriorityLabelKey(mission.priority));
             return (
               <tr
                 className="mission-directory__row"
@@ -133,15 +130,25 @@ export function MissionDirectory({
                   </button>
                 </th>
                 <td data-column="client">{mission.clientName}</td>
-                <td data-column="state">
-                  <StatusBadge tone={missionStateTone(mission.state)}>
-                    {t(missionStateLabelKey(mission.state))}
-                  </StatusBadge>
+                <td
+                  className={
+                    mission.state === 'ACTIVE'
+                      ? 'mission-directory__text--active'
+                      : mission.state === 'PAUSED'
+                        ? 'mission-directory__text--paused'
+                        : undefined
+                  }
+                  data-column="state"
+                >
+                  {mission.state === 'PAUSED' ? <strong>{stateLabel}</strong> : stateLabel}
                 </td>
-                <td data-column="priority">
-                  <StatusBadge tone={missionPriorityTone(mission.priority)}>
-                    {t(missionPriorityLabelKey(mission.priority))}
-                  </StatusBadge>
+                <td
+                  className={
+                    mission.priority === 'URGENT' ? 'mission-directory__text--urgent' : undefined
+                  }
+                  data-column="priority"
+                >
+                  {mission.priority === 'URGENT' ? <strong>{priorityLabel}</strong> : priorityLabel}
                 </td>
                 <td className="u-tabular" data-column="positions">
                   {t('missions.profile.positionsValue', {

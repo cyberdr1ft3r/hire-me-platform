@@ -59,11 +59,12 @@ function requestUrl(input: RequestInfo | URL): string {
   return input instanceof Request ? input.url : input instanceof URL ? input.href : input;
 }
 
-function renderCenter(onNavigatePath = vi.fn()) {
+function renderCenter(onNavigatePath = vi.fn(), includeMessages = true) {
   render(
     <I18nProvider initialLocale="en">
       <NotificationCenter
         accessToken="token"
+        includeMessages={includeMessages}
         messageUnreadCount={1}
         onNavigatePath={onNavigatePath}
         permissions={[
@@ -83,6 +84,23 @@ afterEach(() => {
 });
 
 describe('NotificationCenter', () => {
+  it('only counts and loads non-chat notifications when the dock owns Messages', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+      json({
+        notifications: [notification],
+        pageInfo: { hasNextPage: false, page: 1, pageSize: 25, total: 1 },
+      }),
+    );
+    renderCenter(vi.fn(), false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread item' }));
+    expect(await screen.findByRole('link', { name: /Task assigned/ })).toHaveAttribute(
+      'href',
+      '/tasks?task=' + TASK_ID,
+    );
+    expect(fetch.mock.calls.some(([input]) => requestUrl(input).includes('/v1/messages/'))).toBe(
+      false,
+    );
+  });
   it('dismisses on a pointer outside while restoring focus to the bell', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = requestUrl(input);
@@ -410,4 +428,88 @@ describe('NotificationCenter', () => {
     fireEvent.keyDown(panel, { key: 'Escape' });
     await waitFor(() => expect(bell).toHaveFocus());
   });
+});
+
+it('remembers the sound toggle for the current staff user only', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(() =>
+    json({ notifications: [], pageInfo: { hasNextPage: false, page: 1, pageSize: 1, total: 0 } }),
+  );
+  function mount(userId: string) {
+    return render(
+      <I18nProvider initialLocale="fr">
+        <NotificationCenter
+          accessToken="synthetic"
+          userId={userId}
+          permissions={['notifications:view_own']}
+          messageUnreadCount={0}
+          onNavigatePath={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+  }
+  async function openBell(expected: string) {
+    fireEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+    return screen.findByRole('button', { name: expected });
+  }
+  const first = mount('staff-sample-a');
+  fireEvent.click(await openBell('Son des messages et alertes désactivé'));
+  expect(
+    screen.getByRole('button', { name: 'Son des messages et alertes activé' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  first.unmount();
+  const other = mount('staff-sample-b');
+  expect(await openBell('Son des messages et alertes désactivé')).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  other.unmount();
+  mount('staff-sample-a');
+  fireEvent.click(await openBell('Son des messages et alertes activé'));
+  expect(
+    screen.getByRole('button', { name: 'Son des messages et alertes désactivé' }),
+  ).toHaveAttribute('aria-pressed', 'false');
+});
+
+it('waits for the exact authorized mention to open before marking it read', async () => {
+  const item = {
+    ...notification,
+    type: 'tasks.comment.mention',
+    taskTitle: 'Review shortlist',
+    actorDisplayName: 'Sam Example',
+    commentId: CONVERSATION_ID,
+  };
+  const writes: string[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+    const url = requestUrl(input);
+    if (url.endsWith('/read')) {
+      writes.push(url);
+      return json({ notification: { ...item, status: 'READ' } });
+    }
+    return json({
+      notifications: [item],
+      pageInfo: { page: 1, pageSize: 8, total: 1, hasNextPage: false },
+    });
+  });
+  const open = vi.fn<(path: string, confirmed: () => void) => void>();
+  render(
+    <I18nProvider initialLocale="en">
+      <NotificationCenter
+        accessToken="fixture"
+        messageUnreadCount={0}
+        includeMessages={false}
+        permissions={['notifications:view_own', 'notifications:update_own', 'tasks:view']}
+        onNavigatePath={vi.fn()}
+        onOpenTaskAlert={open}
+      />
+    </I18nProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread item' }));
+  const link = await screen.findByRole('link', { name: /Review shortlist/ });
+  expect(link).toHaveTextContent('From Sam Example');
+  fireEvent.click(link);
+  expect(open.mock.calls[0]?.[0]).toBe('/tasks?task=' + TASK_ID + '&comment=' + CONVERSATION_ID);
+  expect(writes).toEqual([]);
+  act(() => open.mock.calls[0]![1]());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Notifications' })).toBeVisible());
+  expect(writes).toHaveLength(1);
 });

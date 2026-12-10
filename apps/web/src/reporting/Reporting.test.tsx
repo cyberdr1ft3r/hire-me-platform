@@ -5,6 +5,7 @@ import type { AuthenticatedUser } from '@hire-me/contracts';
 
 import { I18nProvider } from '../i18n/index.js';
 import type { Locale } from '../i18n/index.js';
+import { switchUiLanguage } from '../test/language-control.js';
 import { AppShell } from '../ui/shell/AppShell.js';
 import { ReportingPanel } from './ReportingPanel.js';
 
@@ -566,7 +567,7 @@ describe('recruitment reporting dashboard', () => {
     const axis = document.querySelector('.reporting-trends__axis');
     expect(axis?.textContent).toMatch(/1 Jun/);
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
 
     expect(await screen.findByText('Missions ouvertes')).toBeVisible();
     expect(axis?.textContent).toMatch(/1 juin/);

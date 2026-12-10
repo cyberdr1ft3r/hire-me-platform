@@ -1660,7 +1660,15 @@ describe('internal task management, reminders, comments, and notifications', () 
     const notification = unreadList.notifications.find(
       (item) => item.taskId === task.id && item.type === 'tasks.comment.mention',
     );
-    expect(notification).toBeDefined();
+    expect(notification?.taskTitle).toBe(task.title);
+    expect(notification?.actorDisplayName).toBeTruthy();
+    expect(notification?.commentId).toBe(
+      (
+        await prisma.taskMention.findUniqueOrThrow({
+          where: { notificationId: notification!.id },
+        })
+      ).commentId,
+    );
     expect(unreadList.pageInfo.total).toBeGreaterThanOrEqual(1);
 
     const readOne = await fetch(`${baseUrl}/v1/notifications/${notification!.id}/read`, {

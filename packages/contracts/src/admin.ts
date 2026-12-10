@@ -159,6 +159,14 @@ export const AdminCreateUserRequestSchema = z.object({
   locale: z.string().trim().min(2).max(12).default('en'),
 });
 
+export const AdminInviteUserRequestSchema = AdminCreateUserRequestSchema.omit({
+  initialPassword: true,
+}).strict();
+export const StaffPasswordCompletionSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  password: z.string().min(12).max(256),
+});
+
 export const AdminUpdateUserRequestSchema = z
   .object({
     displayName: z.string().trim().min(1).max(120).optional(),
@@ -220,3 +228,72 @@ export type AdminEffectivePermissionsResponse = z.infer<
   typeof AdminEffectivePermissionsResponseSchema
 >;
 export type AdminSessionListResponse = z.infer<typeof AdminSessionListResponseSchema>;
+
+export const AdminUserActivityActionSchema = z.enum([
+  'admin.user.created',
+  'admin.user.updated',
+  'admin.user.role_assigned',
+  'admin.user.role_removed',
+  'admin.user.status_updated',
+  'admin.user.session_revoked',
+  'admin.user.sessions_revoked',
+  'admin.user.invitation_sent',
+  'admin.user.reset_sent',
+  'admin.user.password_set',
+]);
+export const AdminUserActivityResponseSchema = z.strictObject({
+  events: z
+    .array(
+      z.strictObject({
+        id: z.string().uuid(),
+        action: AdminUserActivityActionSchema,
+        occurredAt: z.string().datetime(),
+        actorName: z.string().nullable(),
+        roleName: AdminRoleNameSchema.nullable(),
+        status: AdminUserStatusSchema.nullable(),
+      }),
+    )
+    .max(25),
+});
+export type AdminUserActivityResponse = z.infer<typeof AdminUserActivityResponseSchema>;
+
+export const AdminSetupActionSchema = z.enum([
+  ...AdminUserActivityActionSchema.options,
+  'admin.billing_settings.updated',
+  'admin.invoice_number_baseline.confirmed',
+]);
+export const AdminSignInActionSchema = z.enum(['auth.login.succeeded', 'auth.login.failed']);
+export const AdminSecurityActionSchema = z.enum([
+  ...AdminSetupActionSchema.options,
+  ...AdminSignInActionSchema.options,
+]);
+export const AdminSecurityViewSchema = z.enum(['audit', 'sign-ins']);
+export const AdminSecurityCapabilitiesSchema = z.strictObject({ canView: z.boolean() });
+export const AdminSecurityQuerySchema = z
+  .strictObject({
+    person: z.string().trim().min(1).max(120).optional(),
+    action: AdminSecurityActionSchema.optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    cursor: z.string().uuid().optional(),
+  })
+  .refine(({ from, to }) => !from || !to || from <= to);
+export const AdminSecurityResponseSchema = z.strictObject({
+  events: z
+    .array(
+      z.strictObject({
+        id: z.string().uuid(),
+        action: AdminSecurityActionSchema,
+        occurredAt: z.string().datetime(),
+        actorName: z.string().nullable(),
+        targetName: z.string().nullable(),
+        roleName: AdminRoleNameSchema.nullable(),
+        status: AdminUserStatusSchema.nullable(),
+      }),
+    )
+    .max(25),
+  nextCursor: z.string().uuid().nullable(),
+});
+export type AdminSecurityQuery = z.infer<typeof AdminSecurityQuerySchema>;
+export type AdminSecurityView = z.infer<typeof AdminSecurityViewSchema>;
+export type AdminSecurityResponse = z.infer<typeof AdminSecurityResponseSchema>;

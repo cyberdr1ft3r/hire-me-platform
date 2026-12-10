@@ -6,6 +6,7 @@ import {
   deferredEnglishRoutes,
   isDeferredEnglishRoute,
 } from '../navigation/internal-navigation.js';
+import { contentLanguageOverrides } from '../test/language-control.js';
 import { LOCALE_STORAGE_KEY } from './locale.js';
 
 /**
@@ -87,6 +88,9 @@ function mockInternalSession(permissions: readonly string[] = shellPermissions) 
         }),
       );
     }
+    if (url.endsWith('/v1/admin/roles')) {
+      return Promise.resolve(jsonResponse({ roles: [] }));
+    }
     if (url.includes('/v1/tasks') || url.includes('/v1/notifications')) {
       const collection = url.includes('/v1/notifications') ? 'notifications' : 'tasks';
       return Promise.resolve(
@@ -138,15 +142,6 @@ function stubBrowserLanguage(language: string): () => void {
 /** The language actually announced for an element, walking up to the document. */
 function effectiveLanguage(element: HTMLElement): string {
   return element.closest('[lang]')?.getAttribute('lang') ?? '';
-}
-
-/**
- * Every element below the document root that declares its own language. On a
- * public page these may only be recruiter-authored values (D-070): anything
- * else would be interface chrome escaping the document language.
- */
-function languageOverrides(): Element[] {
-  return [...document.body.querySelectorAll('[lang]')];
 }
 
 let restoreLanguage: (() => void) | undefined;
@@ -209,7 +204,8 @@ describe('Task workspace inside a French shell', () => {
   });
 
   it('applies the boundary to every deferred destination and to nothing else', () => {
-    expect([...deferredEnglishRoutes].sort()).toEqual(['admin']);
+    expect([...deferredEnglishRoutes]).toEqual([]);
+    expect(isDeferredEnglishRoute('admin')).toBe(false);
     expect(isDeferredEnglishRoute('clients')).toBe(false);
     expect(isDeferredEnglishRoute('tasks')).toBe(false);
     // Reporting, Candidates, and Tasks are bilingual since their redesigns, so they left
@@ -222,22 +218,41 @@ describe('Task workspace inside a French shell', () => {
     expect(isDeferredEnglishRoute('training')).toBe(false);
     expect(isDeferredEnglishRoute('commercial')).toBe(false);
     expect(isDeferredEnglishRoute('accounting')).toBe(false);
-    // The Overview page is translated, so it is never marked as English content.
+    // The dashboard is translated, so it is never marked as English content.
     expect(isDeferredEnglishRoute('home')).toBe(false);
   });
 });
 
 describe('translated surfaces carry no English override', () => {
-  it('leaves the localized Overview inside the document language', async () => {
+  it('leaves the localized dashboard inside the document language', async () => {
     restoreLanguage = stubBrowserLanguage('fr-FR');
     mockInternalSession();
     render(<App />);
 
-    const heading = await screen.findByRole('heading', { name: 'Vue d’ensemble' });
+    const heading = await screen.findByRole('heading', { name: 'Tableau de bord' });
     expect(document.documentElement.lang).toBe('fr');
     expect(effectiveLanguage(heading)).toBe('fr');
     expect(heading.closest('.legacy-english-content')).toBeNull();
     expect(document.querySelector('.legacy-english-content')).toBeNull();
+  });
+
+  it('renders the translated Administration catalog with no English boundary', async () => {
+    restoreLanguage = stubBrowserLanguage('fr-FR');
+    window.history.pushState({}, '', '/admin?section=access');
+    mockInternalSession(['roles:view']);
+    render(<App />);
+
+    const catalogHeading = await screen.findByRole(
+      'heading',
+      { name: 'Rôles approuvés' },
+      { timeout: 5000 },
+    );
+    expect(effectiveLanguage(catalogHeading)).toBe('fr');
+    expect(catalogHeading.closest('[lang="en"]')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Rôles et permissions' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   it('leaves the localized permission denial inside the document language', async () => {
@@ -248,6 +263,7 @@ describe('translated surfaces carry no English override', () => {
 
     const denial = await screen.findByRole('alert');
     expect(denial).toHaveTextContent('Accès refusé.');
+    expect(screen.queryByRole('tab', { selected: true })).not.toBeInTheDocument();
     expect(effectiveLanguage(denial)).toBe('fr');
     expect(document.querySelector('.legacy-english-content')).toBeNull();
   });
@@ -297,7 +313,7 @@ describe('bilingual public routes carry no English boundary', () => {
     expect(effectiveLanguage(screen.getByText('Voir l’offre'))).toBe('fr');
     expect(document.querySelector('.legacy-english-content')).toBeNull();
     // The authored title is the only element that states its own language.
-    expect(languageOverrides()).toEqual([title]);
+    expect(contentLanguageOverrides()).toEqual([title]);
     expect(
       screen.queryByRole('navigation', { name: 'Navigation principale' }),
     ).not.toBeInTheDocument();
@@ -334,7 +350,7 @@ describe('bilingual public routes carry no English boundary', () => {
       'fr',
     );
     expect(document.querySelector('.legacy-english-content')).toBeNull();
-    expect(languageOverrides()).toEqual([heading]);
+    expect(contentLanguageOverrides()).toEqual([heading]);
     expect(
       screen.queryByRole('navigation', { name: 'Navigation principale' }),
     ).not.toBeInTheDocument();

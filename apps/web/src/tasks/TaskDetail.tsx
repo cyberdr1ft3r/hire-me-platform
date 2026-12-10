@@ -27,6 +27,7 @@ import {
   TextArea,
   TextField,
 } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import { isoToLocalInput, localInputToIso } from './task-datetime.js';
 import {
   taskContextFieldLabelKey,
@@ -46,7 +47,7 @@ import {
   type TaskDetailState,
   type TaskFeedback,
 } from './task-state.js';
-import { DueLabel, PriorityBadge, StatusText } from './TaskBits.js';
+import { DueLabel } from './TaskBits.js';
 import { MentionPicker, SearchPicker } from './TaskPickers.js';
 
 export interface TaskUpdateValues {
@@ -245,8 +246,10 @@ function TaskRecordView(props: TaskDetailPanelProps & { task: TaskRecord; titleI
   return (
     <article aria-labelledby={props.titleId} className="task-record">
       <div className="task-record__badges">
-        <StatusText status={task.status} />
-        <PriorityBadge priority={task.priority} />
+        <RecordFact>{t(taskStatusLabelKey(task.status))}</RecordFact>
+        <RecordFact label={t('task.fields.priority')}>
+          {t(taskPriorityLabelKey(task.priority))}
+        </RecordFact>
         <DueLabel dueAt={task.dueAt} status={task.status} />
       </div>
 
@@ -800,7 +803,7 @@ function Comments(
             const editing = action?.id === comment.id && action.kind === 'edit';
             const archiving = action?.id === comment.id && action.kind === 'archive';
             return (
-              <li key={comment.id}>
+              <li id={'task-comment-' + comment.id} tabIndex={-1} key={comment.id}>
                 <div>
                   <strong>{comment.authorDisplayName}</strong>
                   <time dateTime={comment.createdAt}>{formatDateTime(comment.createdAt)}</time>

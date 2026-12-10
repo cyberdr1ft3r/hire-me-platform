@@ -301,6 +301,34 @@ describe('Missions detail navigation (#118)', () => {
 });
 
 describe('Missions workspace localization and structure', () => {
+  it.each([
+    ['en', 'Mission status', 'Paused', 'Positions filled', '1 of 3'],
+    ['fr', 'Statut de la mission', 'En pause', 'Postes pourvus', '1 sur 3'],
+  ] as const)(
+    'shows localized mission facts in the %s full record header',
+    async (locale, status, state, positions, count) => {
+      serve(
+        world({
+          missions: [
+            { ...missionA, state: 'PAUSED', filledPlacementCount: 1, numberOfPositions: 3 },
+          ],
+        }),
+      );
+      renderWorkspace({ permissions: VIEW }, locale);
+      await selectMission('Mission Alpha');
+      const title = await screen.findByRole('heading', { name: 'Mission Alpha', level: 2 });
+      const header = within(title.closest('header')!);
+      expect(header.getAllByRole('term').map((term) => term.textContent)).toEqual([
+        status,
+        positions,
+      ]);
+      expect(header.getAllByRole('definition').map((value) => value.textContent)).toEqual([
+        state,
+        count,
+      ]);
+    },
+  );
+
   it('is bilingual and no longer marked as deferred English content', async () => {
     serve(world());
     renderWorkspace({ permissions: VIEW }, 'fr');
@@ -1111,6 +1139,21 @@ describe('Missions v2.0: directory, quick preview and focused record (Issue #204
   const listReads = (calls: RecordedCall[]) =>
     calls.filter((call) => call.method === 'GET' && call.path === '/v1/missions');
 
+  it('renders localized directory status and priority as text and emphasizes exceptions', async () => {
+    serve(world({ missions: [missionA, { ...missionB, priority: 'URGENT', state: 'PAUSED' }] }));
+    renderWorkspace({ permissions: VIEW }, 'fr');
+    const routine = within(await screen.findByRole('row', { name: /Mission Alpha/ }));
+    for (const name of ['Active', 'Normale']) {
+      expect(routine.getByRole('cell', { name }).childElementCount).toBe(0);
+    }
+    const exceptional = within(screen.getByRole('row', { name: /Mission Beta/ }));
+    for (const name of ['En pause', 'Urgente']) {
+      const cell = exceptional.getByRole('cell', { name });
+      expect(within(cell).getByRole('strong')).toHaveTextContent(name);
+      expect(cell.querySelector('.ui-status')).toBeNull();
+    }
+  });
+
   it('shows a full-width directory and previews a row with no request and no commercial terms', async () => {
     const commercialAlpha = syntheticMission(MISSION_A_ID, 'Mission Alpha', {
       commercial: {
@@ -1135,6 +1178,9 @@ describe('Missions v2.0: directory, quick preview and focused record (Issue #204
     expect(within(preview).getByRole('heading', { level: 2 })).toHaveFocus();
     expect(row).toHaveAttribute('aria-current', 'true');
     expect(within(preview).getByText('Lyon')).toBeVisible();
+    expect(within(preview).getByText('Mission status', { selector: 'dt' })).toBeVisible();
+    expect(within(preview).getByText('Active', { selector: 'dd' })).toBeVisible();
+    expect(within(preview).getByText('Normal', { selector: 'dd' })).toBeVisible();
     expect(preview.textContent).not.toMatch(/Confidential|88,000|99,000|EUR|Commercial/);
     expect(calls.length).toBe(before);
     expect(missionReads(calls)).toHaveLength(0);
@@ -1239,4 +1285,32 @@ describe('Missions v2.0: directory, quick preview and focused record (Issue #204
     expect(confirm).toHaveBeenCalledTimes(2);
     expect(await screen.findByRole('table', { name: 'Mission directory' })).toBeVisible();
   });
+});
+
+it('shows pipeline signals as text in the row and the selected process', async () => {
+  const process = {
+    ...processA,
+    state: 'WAITING',
+    priority: 'URGENT',
+    clientVisible: false,
+  } as const;
+  serve(
+    world({
+      processes: { [MISSION_A_ID]: [process] },
+      offers: { [process.id]: syntheticOffer(process, 'Alpha contract', 'ACCEPTED') },
+    }),
+  );
+  renderWorkspace({ permissions: MANAGE });
+  await selectMission('Mission Alpha');
+  await showPipelineTab();
+  const row = await screen.findByRole('row', { name: /Alex Candidate/ });
+  expect(row.querySelector('.ui-status')).toBeNull();
+  expect(within(row).getByText('Urgent')).toHaveAttribute('data-tone', 'danger');
+  expect(within(row).getByText('Internal only')).toBeVisible();
+  expect(within(row).getByText('Waiting')).toHaveAttribute('data-tone', 'warning');
+  const panel = await openProcess('Alex Candidate');
+  expect(panel.querySelector('dd [data-tone="warning"]')).toHaveTextContent('Waiting');
+  expect(
+    await within(panel).findByText('Accepted', { selector: '[data-tone="success"]' }),
+  ).toBeVisible();
 });

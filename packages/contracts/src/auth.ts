@@ -4,6 +4,7 @@ export const AuthenticatedUserSchema = z.object({
   id: z.string().uuid(),
   displayName: z.string(),
   email: z.string().email(),
+  userType: z.enum(['INTERNAL', 'CLIENT', 'GUEST']).optional(),
   permissions: z.array(z.string()).default([]),
 });
 

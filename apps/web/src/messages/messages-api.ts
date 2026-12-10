@@ -86,8 +86,12 @@ const segment = encodeURIComponent;
 
 export async function getMessagingUnreadSummary(
   accessToken: string,
+  includeArrival = false,
 ): Promise<UnreadSummaryResponse> {
-  const response = await messagingRequest(accessToken, '/unread-summary');
+  const response = await messagingRequest(
+    accessToken,
+    includeArrival ? '/unread-summary?arrival=1' : '/unread-summary',
+  );
   return UnreadSummaryResponseSchema.parse(await response.json());
 }
 

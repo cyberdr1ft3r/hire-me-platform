@@ -91,14 +91,23 @@ const OPTION_PAGE_SIZE = 20;
 export function TasksPanel({
   accessToken,
   initialTaskId,
+  initialCommentId,
+  onInitialTaskOpened,
+  inboxInShell = false,
   user,
 }: {
   accessToken: string;
   initialTaskId?: string | null;
+  initialCommentId?: string | null;
+  onInitialTaskOpened?: () => void;
+  inboxInShell?: boolean;
   user: AuthenticatedUser;
 }) {
   const { t } = useI18n();
-  const access = useMemo(() => resolveTaskAccess(user.permissions), [user.permissions]);
+  const access = useMemo(() => {
+    const access = resolveTaskAccess(user.permissions);
+    return inboxInShell ? { ...access, canViewNotifications: false } : access;
+  }, [inboxInShell, user.permissions]);
   const me = useMemo<PickerOption>(
     () => ({ detail: user.email, id: user.id, label: user.displayName, self: true }),
     [user.displayName, user.email, user.id],
@@ -400,6 +409,20 @@ export function TasksPanel({
       select(initialTaskId);
     }
   }, [initialTaskId]);
+
+  const openedInitialTask = useRef(false);
+  useEffect(() => {
+    if (openedInitialTask.current || detail.status !== 'ready' || detail.task.id !== initialTaskId)
+      return;
+    if (initialCommentId) {
+      if (!detail.task.comments.some((comment) => comment.id === initialCommentId)) return;
+      const comment = document.getElementById('task-comment-' + initialCommentId);
+      if (!comment) return;
+      comment.focus();
+    }
+    openedInitialTask.current = true;
+    onInitialTaskOpened?.();
+  }, [detail, initialTaskId, initialCommentId, onInitialTaskOpened]);
 
   // --- Selection -----------------------------------------------------------
 

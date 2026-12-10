@@ -2,7 +2,7 @@ import './setup-env.js';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
-import { Logger } from '@nestjs/common';
+import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import {
   publicApplicationMaxTotalUploadBytes,
 } from '@hire-me/contracts';
 import { AppModule } from '../src/app.module.js';
+import { CandidateClamav } from '../src/candidate-portal/candidate-clamav.js';
 import { loadEnvironment } from '../src/config/environment.js';
 import {
   publicApplicationRequestTooLargeCode,
@@ -91,6 +92,7 @@ function reviewRowFor(rows: LegacyReviewRow[], opportunityId: string): LegacyRev
   return row;
 }
 const passwords = new PasswordService();
+const testScanner = { scan: vi.fn<() => Promise<void>>().mockResolvedValue(undefined) };
 const testPassword = 'Synthetic-passphrase-123!';
 const publicPermissions = [
   'public_opportunities:view',
@@ -635,7 +637,10 @@ describe('public opportunity applications', () => {
     ]);
     recruiterUserId = await createUser('recruiter@public-applications.test', RoleName.HR_MANAGER);
     await createUser('manage-only@public-applications.test', RoleName.CLIENT_USER);
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(CandidateClamav)
+      .useValue(testScanner)
+      .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
     const environment = loadEnvironment();
     registerApiHttpBodyParsers(app, {
@@ -738,6 +743,7 @@ describe('public opportunity applications', () => {
       throw new Error('Expected application file trace.');
     }
     expect(applicationFile.category).toBe(PublicApplicationFileCategory.CV);
+    if (!applicationFile.candidateDocumentVersionId) throw new Error('Expected a CRM version.');
 
     const version = await prisma.candidateDocumentVersion.findUniqueOrThrow({
       where: { id: applicationFile.candidateDocumentVersionId },
@@ -784,7 +790,35 @@ describe('public opportunity applications', () => {
       where: { candidateId: candidate.id, documentType: 'CV' },
       include: { versions: { orderBy: { versionNumber: 'asc' } } },
     });
-    expect(cvDocument.versions.map((version) => version.versionNumber)).toEqual([1, 2]);
+    expect(cvDocument.versions.map((version) => version.versionNumber)).toEqual([1]);
+    expect(cvDocument.currentVersionId).toBe(cvDocument.versions[0]?.id);
+    const secondApplication = await prisma.publicCandidateApplication.findFirstOrThrow({
+      where: { missionId: second.mission.id, submittedNormalizedEmail: email },
+      include: { files: true },
+    });
+    expect(secondApplication.files).toHaveLength(1);
+    expect(secondApplication.files[0]).toMatchObject({
+      category: PublicApplicationFileCategory.CV,
+      candidateDocumentVersionId: null,
+      sanitizedFilename: 'second.pdf',
+    });
+  });
+
+  it('does not accept public attachments when the scanner is unavailable', async () => {
+    const { opportunity } = await createMissionWithOpportunity(
+      'issue27-public-scan-required',
+      recruiterUserId,
+    );
+    testScanner.scan.mockRejectedValueOnce(new ServiceUnavailableException());
+    const response = await submit(
+      baseUrl,
+      opportunity.publicSlug,
+      applicationPayload('scan-required@public-applications.test', 'cv.pdf'),
+    );
+    expect(response.status).toBe(503);
+    await expect(
+      prisma.publicCandidateApplication.count({ where: { publicOpportunityId: opportunity.id } }),
+    ).resolves.toBe(0);
   });
 
   it('enforces duplicate prevention under concurrent public submissions', async () => {
@@ -1452,7 +1486,10 @@ describe('public opportunity applications', () => {
     let tightBaseUrl: string;
 
     beforeAll(async () => {
-      const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+      const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+        .overrideProvider(CandidateClamav)
+        .useValue(testScanner)
+        .compile();
       tightApp = moduleRef.createNestApplication<NestExpressApplication>({ bodyParser: false });
       registerApiHttpBodyParsers(tightApp, {
         generalJsonLimit: '6mb',

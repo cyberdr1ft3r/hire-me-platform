@@ -63,12 +63,14 @@ export function ReadOnlyComposer({ reason }: { reason: ReadOnlyReason }) {
 }
 
 export function MessageComposer({
+  compact = false,
   draft,
   error,
   onChange,
   onSend,
   sending,
 }: {
+  compact?: boolean;
   draft: string;
   error: FailureKey | null;
   onChange: (draft: string) => void;
@@ -126,7 +128,10 @@ export function MessageComposer({
   }
 
   return (
-    <form className="messages-composer" onSubmit={submit}>
+    <form
+      className={compact ? 'messages-composer messages-composer--compact' : 'messages-composer'}
+      onSubmit={submit}
+    >
       <TextArea
         ref={inputRef}
         error={
@@ -139,7 +144,8 @@ export function MessageComposer({
         onChange={(event) => onChange(event.currentTarget.value)}
         onFocus={(event) => event.currentTarget.scrollIntoView?.({ block: 'nearest' })}
         onKeyDown={handleKeyDown}
-        rows={2}
+        placeholder={compact ? t('messages.composer.label') : undefined}
+        rows={compact ? 1 : 2}
         translate="no"
         value={draft}
       />
@@ -150,12 +156,31 @@ export function MessageComposer({
       ) : null}
       <div className="messages-composer__actions">
         <Button
+          aria-label={compact ? t('messages.composer.send') : undefined}
           disabled={problem !== null}
           loading={sending}
           loadingLabel={t('messages.composer.sending')}
+          title={compact ? t('messages.composer.send') : undefined}
           type="submit"
         >
-          {t('messages.composer.send')}
+          {compact ? (
+            <svg
+              className="messages-composer__send-icon"
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 4l17 8-17 8 4-8-4-8Zm4 8h13" />
+            </svg>
+          ) : (
+            t('messages.composer.send')
+          )}
         </Button>
       </div>
     </form>

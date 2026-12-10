@@ -1,10 +1,10 @@
 import type { MissionPlacement } from '@hire-me/contracts';
 
 import { useI18n } from '../i18n/index.js';
-import { Button, StatusBadge } from '../ui/index.js';
+import { Button } from '../ui/index.js';
 import { SectionStatus } from './MissionBits.js';
 import type { MissionAccess } from './mission-access.js';
-import { placementStatusLabelKey, placementStatusTone } from './mission-labels.js';
+import { placementStatusLabelKey } from './mission-labels.js';
 import type { SectionState } from './mission-state.js';
 
 export function MissionPlacements({
@@ -33,9 +33,12 @@ export function MissionPlacements({
           record ? (
             <div className="mission-group">
               <p className="mission-inline">
-                <StatusBadge tone={placementStatusTone(record.status)}>
+                <span
+                  className="mission-pipeline-text"
+                  data-tone={record.status === 'CONFIRMED' ? 'success' : undefined}
+                >
                   {t(placementStatusLabelKey(record.status))}
-                </StatusBadge>
+                </span>
                 <span>
                   {t('missions.placements.integrationStart', {
                     date: formatDate(record.integrationStartDate),

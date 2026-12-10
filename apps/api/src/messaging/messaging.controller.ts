@@ -72,9 +72,9 @@ export class MessagingController {
 
   @Get('unread-summary')
   @RequirePermissions(VIEW)
-  async unreadSummary(@Req() request: RequestWithUser) {
+  async unreadSummary(@Req() request: RequestWithUser, @Query('arrival') arrival?: string) {
     return UnreadSummaryResponseSchema.parse(
-      await this.messaging.unreadSummary(this.actor(request)),
+      await this.messaging.unreadSummary(this.actor(request), arrival === '1'),
     );
   }
 

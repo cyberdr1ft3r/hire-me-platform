@@ -2,13 +2,13 @@ import type { TrainingProgramStatus, TrainingProgramSummary } from '@hire-me/con
 import { useEffect, useRef, useState } from 'react';
 
 import { useI18n } from '../i18n/index.js';
-import { Button, InlineMessage, StatusBadge } from '../ui/index.js';
+import { Button, InlineMessage } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { TrainingAccess } from './training-access.js';
 import {
   nextProgramStatuses,
   programAcceptsOperations,
   programEditable,
-  programStatusTone,
 } from './training-labels.js';
 import {
   programFormFrom,
@@ -66,9 +66,7 @@ export function ProgramProfile({
           {program.name}
         </h2>
         <div className="training-profile__badges">
-          <StatusBadge tone={programStatusTone(program.status)}>
-            {t(`training.status.program.${program.status}`)}
-          </StatusBadge>
+          <RecordFact>{t(`training.status.program.${program.status}`)}</RecordFact>
         </div>
       </header>
 
@@ -177,8 +175,8 @@ export function ProgramProfile({
             mode="edit"
             onCancel={() => setEditing(null)}
             onChange={setEditing}
-            onSubmit={() => {
-              void onSave(editing).then((saved) => {
+            onSubmit={(values) => {
+              void onSave(values).then((saved) => {
                 if (saved) setEditing(null);
               });
             }}

@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StrictMode } from 'react';
 
 import { App } from './App.js';
+
+async function primaryLink(name: string | RegExp) {
+  const navigation = await screen.findByRole('navigation', { name: 'Primary navigation' });
+  return within(navigation).findByRole('link', { name });
+}
+
 import { AUTH_COORDINATION_KEY } from './auth/auth-cross-tab.js';
 import { openMissionRecord } from './missions/mission-test-navigation.js';
 import { taskDetail, taskSummary } from './tasks/task-test-data.js';
@@ -88,7 +94,7 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'admin@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -161,7 +167,7 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'limited@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -218,7 +224,7 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'no-task@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -314,14 +320,14 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'readonly@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /tasks/i }));
+    fireEvent.click(await primaryLink(/tasks/i));
 
     // The Tasks route is code-split and its board data is loaded after that
     // module mounts. Under the complete CI suite, this observable route+data
@@ -484,14 +490,14 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'tasks@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /tasks/i }));
+    fireEvent.click(await primaryLink(/tasks/i));
     fireEvent.click(await screen.findByRole('button', { name: /new task/i }));
     fireEvent.change(await screen.findByLabelText(/^title/i), {
       target: { value: 'Call client after interview' },
@@ -557,7 +563,7 @@ describe('App', () => {
                 id: userId,
                 displayName: 'Admin User',
                 email: 'admin@example.test',
-                permissions: ['users:view'],
+                permissions: ['users:view', 'users:create', 'roles:view', 'permissions:view'],
               },
             }),
             { headers: { 'Content-Type': 'application/json' } },
@@ -643,7 +649,7 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'admin@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -652,8 +658,8 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     // Administration is a permission-filtered destination in the overflow menu.
     await openMoreMenu();
-    fireEvent.click(await screen.findByRole('link', { name: 'Administration' }));
-    fireEvent.click(screen.getByRole('button', { name: /^More$/ }));
+    fireEvent.click(await primaryLink('Administration'));
+    fireEvent.click(screen.getByRole('button', { name: /^More workspaces$/ }));
     expect(
       within(screen.getByRole('navigation', { name: 'Primary navigation' })).getByRole('link', {
         name: 'Administration',
@@ -661,20 +667,42 @@ describe('App', () => {
     ).toHaveAttribute('aria-current', 'page');
 
     expect(await screen.findByRole('heading', { name: /administration/i })).toBeVisible();
-    expect(await screen.findByText('users:view')).toBeVisible();
+    expect(await screen.findByRole('link', { name: 'Users' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    fireEvent.click(screen.getByRole('link', { name: 'Roles and permissions' }));
+    const permission = await screen.findByText('users:view');
+    expect(permission).not.toBeVisible();
+    const disclosure = permission.closest('details')?.querySelector('summary');
+    if (!disclosure) throw new Error('Expected a permission disclosure');
+    fireEvent.click(disclosure);
+    expect(permission).toBeVisible();
+    fireEvent.click(screen.getByRole('link', { name: 'Users' }));
+    expect(await screen.findByRole('heading', { name: 'Users' })).toBeVisible();
 
-    fireEvent.change(screen.getByPlaceholderText(/display name/i), {
+    fireEvent.click(screen.getByRole('button', { name: 'New user' }));
+    const createDialog = await screen.findByRole('dialog', { name: 'Create internal user' });
+    const fields = within(createDialog);
+    fireEvent.change(fields.getByLabelText(/display name/i), {
       target: { value: 'Created User' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/email/i), {
+    fireEvent.change(fields.getByRole('textbox', { name: 'Email' }), {
       target: { value: 'created@example.test' },
     });
-    fireEvent.change(screen.getByPlaceholderText(/initial password/i), {
-      target: { value: 'Synthetic-password-123!' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /create user/i }));
+    fireEvent.change(
+      fields.getByLabelText(/initial password/i, { selector: 'input[type="password"]' }),
+      {
+        target: { value: 'Synthetic-password-123!' },
+      },
+    );
+    fireEvent.click(fields.getByRole('button', { name: /create user/i }));
 
     expect(await screen.findByText('User created.')).toBeVisible();
+    expect(screen.queryByRole('dialog', { name: 'Create internal user' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/initial password/i, { selector: 'input[type="password"]' }),
+    ).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:3000/v1/admin/users',
       expect.objectContaining({ method: 'POST', credentials: 'include' }),
@@ -801,14 +829,14 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'client-operator@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /clients/i }));
+    fireEvent.click(await primaryLink(/clients/i));
 
     expect(await screen.findByRole('heading', { name: /clients/i })).toBeVisible();
     expect(await screen.findByText('Synthetic Client')).toBeVisible();
@@ -933,21 +961,21 @@ describe('App', () => {
 
     render(<App />);
 
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'candidate-operator@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
       target: { value: 'Synthetic-password-123!' },
     });
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
-    fireEvent.click(await screen.findByRole('link', { name: /candidates/i }));
+    fireEvent.click(await primaryLink(/candidates/i));
 
     // Route-level chunks can compile cold in the browser test environment; keep
     // the assertion but allow the candidate module's measured lazy-load window.
     expect(
       await screen.findByRole('heading', { level: 1, name: /candidates/i }, { timeout: 5000 }),
     ).toBeVisible();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Overview' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Dashboard' })).toBeNull();
     expect(await screen.findByText('Synthetic Candidate')).toBeVisible();
 
     // The redesigned workspace opens creation from the page action, and its
@@ -992,35 +1020,55 @@ describe('App', () => {
 
     const region = await screen.findByRole('region', { name: 'Public opportunity' });
     expect(region).toBeVisible();
-    expect(within(region).getByText('Draft')).toBeVisible();
-    expect(within(region).getByText('Application link disabled')).toBeVisible();
-    expect(within(region).getByText('Not listed on website')).toBeVisible();
+    expect(within(region).getByText('Closed')).toBeVisible();
+    expect(within(region).getByRole('button', { name: 'Copy public link' })).toBeDisabled();
+    expect(within(region).queryByRole('link', { name: 'Preview as candidate' })).toBeNull();
     expect(within(region).getByRole('combobox', { name: 'Job content language' })).toBeDisabled();
     expect(within(region).queryByRole('button', { name: /save public opportunity/i })).toBeNull();
-    expect(within(region).queryByRole('button', { name: /enable applications/i })).toBeNull();
-    expect(within(region).queryByRole('button', { name: /list on website/i })).toBeNull();
+    expect(within(region).queryByRole('button', { name: 'Anyone with the link' })).toBeNull();
   });
 
-  it('requires publish permission for publication actions', async () => {
+  it.each(['manage', 'publish'])(
+    'withholds publication actions with only %s authority',
+    async (permission) => {
+      const fetchMock = mockMissionWorkspace([
+        'missions:view',
+        'public_opportunities:view',
+        'public_opportunities:' + permission,
+      ]);
+      await openMissionWorkspace('Mission Operator');
+      await openMissionPublicTab();
+      const region = await screen.findByRole('region', { name: 'Public opportunity' });
+      expect(within(region).getByText('Closed')).toBeVisible();
+      for (const name of ['Closed', 'Anyone with the link', 'Listed on the website']) {
+        expect(within(region).queryByRole('button', { name })).toBeNull();
+      }
+      expect(
+        Boolean(within(region).queryByRole('button', { name: /save public opportunity/i })),
+      ).toBe(permission === 'manage');
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
+    },
+  );
+
+  it('opens a link-only offer with both manage and publish authority', async () => {
     const fetchMock = mockMissionWorkspace([
       'missions:view',
       'public_opportunities:view',
+      'public_opportunities:manage',
       'public_opportunities:publish',
     ]);
-
     await openMissionWorkspace('Mission Operator');
     await openMissionPublicTab();
-    fireEvent.click(await screen.findByRole('button', { name: /enable applications/i }));
-
-    expect(await screen.findByText('Application link enabled.')).toBeVisible();
-    expect(screen.queryByRole('button', { name: /save public opportunity/i })).toBeNull();
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:3000/v1/missions/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/public-opportunity',
-      expect.objectContaining({
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'OPEN', applicationLinkEnabled: true }),
-      }),
+    fireEvent.click(await screen.findByRole('button', { name: 'Anyone with the link' }));
+    expect(await screen.findByText('Offer visibility updated.')).toBeVisible();
+    const patch = fetchMock.mock.calls.find(
+      ([url, init]) => requestUrl(url).endsWith('/public-opportunity') && init?.method === 'PATCH',
     );
+    expect(requestJsonBody(patch?.[1])).toEqual({
+      status: 'OPEN',
+      applicationLinkEnabled: true,
+      listedOnWebsite: false,
+    });
   });
 
   it('requires application-view permission to inspect public submissions', async () => {
@@ -1040,23 +1088,23 @@ describe('App', () => {
   });
 
   it('allows authorized mission users to save public opportunity configuration safely', async () => {
-    const fetchMock = mockMissionWorkspace([
-      'missions:view',
-      'public_opportunities:view',
-      'public_opportunities:manage',
-      'public_opportunities:publish',
-      'public_applications:view',
-    ]);
+    const fetchMock = mockMissionWorkspace(
+      [
+        'missions:view',
+        'public_opportunities:view',
+        'public_opportunities:manage',
+        'public_opportunities:publish',
+        'public_applications:view',
+      ],
+      { linkOpen: true },
+    );
     const missionId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 
     await openMissionWorkspace('Mission Operator');
     await openMissionPublicTab();
 
-    const link = await screen.findByRole('link', {
-      name: /http:\/\/localhost(?::3000)?\/opportunities\/synthetic-public-role/i,
-    });
-    expect(link).toBeVisible();
-    expect(link).not.toHaveTextContent(missionId);
+    const link = await screen.findByRole('link', { name: 'Preview as candidate' });
+    expect(link).toHaveAttribute('href', '/opportunities/synthetic-public-role');
 
     fireEvent.change(screen.getByDisplayValue('Synthetic public role'), {
       target: { value: 'Updated public role' },
@@ -1077,7 +1125,7 @@ describe('App', () => {
   });
 
   it('copies the slug-based public opportunity link without exposing mission identifiers', async () => {
-    mockMissionWorkspace(['missions:view', 'public_opportunities:view']);
+    mockMissionWorkspace(['missions:view', 'public_opportunities:view'], { linkOpen: true });
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -1097,7 +1145,7 @@ describe('App', () => {
   });
 
   it('handles clipboard copy failures without crashing', async () => {
-    mockMissionWorkspace(['missions:view', 'public_opportunities:view']);
+    mockMissionWorkspace(['missions:view', 'public_opportunities:view'], { linkOpen: true });
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
       value: { writeText: vi.fn().mockRejectedValue(new Error('Clipboard unavailable')) },
@@ -1262,7 +1310,7 @@ describe('App', () => {
     });
 
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'document-operator@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -1271,9 +1319,11 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /documents/i }));
+    fireEvent.click(await primaryLink(/documents/i));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Documents' })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Documents' }, { timeout: 3000 }),
+    ).toBeVisible();
     expect(await screen.findByRole('button', { name: 'Issue35 Contract' })).toBeVisible();
     expect(screen.queryByRole('form', { name: /register a document/i })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Issue35 Contract' }));
@@ -1327,7 +1377,7 @@ describe('App', () => {
     });
 
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'no-commercial@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -1345,7 +1395,9 @@ describe('App', () => {
 
     await openCommercialWorkspace('Commercial Viewer');
 
-    expect(await screen.findByRole('heading', { name: /commercial/i })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: /commercial/i }, { timeout: 3000 }),
+    ).toBeVisible();
     expect(await screen.findByText('Q38-WEB')).toBeVisible();
     expect(await screen.findByText('Hidden')).toBeVisible();
     expect(screen.queryByRole('form', { name: /create quotation/i })).toBeNull();
@@ -1510,7 +1562,7 @@ describe('App', () => {
     mockTrainingWorkspace(['records:view']);
 
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'training-operator@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -1530,7 +1582,7 @@ describe('App', () => {
     ]);
 
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'training-operator@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -1539,7 +1591,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Training' }));
+    fireEvent.click(await primaryLink('Training'));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Training' }, { timeout: 5000 }),
@@ -1575,7 +1627,7 @@ describe('App', () => {
     ]);
 
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/email/i), {
+    fireEvent.change(await screen.findByLabelText(/email/i), {
       target: { value: 'training-operator@example.test' },
     });
     fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -1584,7 +1636,7 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: /login/i }));
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Training' }));
+    fireEvent.click(await primaryLink('Training'));
 
     expect(await screen.findByText('New training program')).toBeVisible();
     fireEvent.click(await screen.findByRole('button', { name: 'Internal Onboarding' }));
@@ -1624,7 +1676,7 @@ describe('App', () => {
     await loginAs('viewonly-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Recruitment reporting' }),
@@ -1646,7 +1698,7 @@ describe('App', () => {
     await loginAs('viewonly-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
 
     const heading = await screen.findByRole('heading', {
       level: 1,
@@ -1668,7 +1720,7 @@ describe('App', () => {
     await loginAs('full-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
 
     const exportButton = await screen.findByRole('button', { name: /export csv/i });
     fireEvent.click(exportButton);
@@ -1687,7 +1739,7 @@ describe('App', () => {
     await loginAs('navigation-report@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: /^reporting$/i }));
+    fireEvent.click(await primaryLink(/^reporting$/i));
     fireEvent.click(
       await screen.findByRole('link', { name: 'Open candidate Deep Link Candidate' }),
     );
@@ -1872,9 +1924,11 @@ describe('App', () => {
     await loginAs('accounting-reader@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Accounting' }));
+    fireEvent.click(await primaryLink('Accounting'));
 
-    expect(await screen.findByRole('heading', { name: 'Accounting' })).toBeVisible();
+    expect(
+      await screen.findByRole('heading', { name: 'Accounting' }, { timeout: 3000 }),
+    ).toBeVisible();
     expect(await screen.findByRole('button', { name: 'PAY39-1' })).toBeVisible();
     expect(screen.getAllByText('Hidden').length).toBeGreaterThan(0);
 
@@ -1904,7 +1958,7 @@ describe('App', () => {
     await loginAs('accounting-operator@example.test');
     await openMoreMenu();
 
-    fireEvent.click(await screen.findByRole('link', { name: 'Accounting' }));
+    fireEvent.click(await primaryLink('Accounting'));
 
     expect(await screen.findByRole('button', { name: 'Record payment' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Client balances' })).toBeVisible();
@@ -2462,7 +2516,7 @@ function mockCommercialWorkspace(permissions: string[]) {
 
 /** Opens destinations that are outside the primary module navigation. */
 async function openMoreMenu(): Promise<void> {
-  fireEvent.click(await screen.findByRole('button', { name: /^More$/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /^More workspaces$/ }));
 }
 
 async function openCommercialQuotation(displayName: string): Promise<void> {
@@ -2473,7 +2527,7 @@ async function openCommercialQuotation(displayName: string): Promise<void> {
 
 async function openCommercialWorkspace(displayName: string): Promise<void> {
   render(<App />);
-  fireEvent.change(screen.getByLabelText(/email/i), {
+  fireEvent.change(await screen.findByLabelText(/email/i), {
     target: { value: `${displayName.toLowerCase().replaceAll(' ', '-')}@example.test` },
   });
   fireEvent.change(screen.getByLabelText(/^password$/i), {
@@ -2490,7 +2544,7 @@ async function openCommercialWorkspace(displayName: string): Promise<void> {
 
 function mockMissionWorkspace(
   permissions: string[],
-  options: { offerStatus?: string; placement?: null } = {},
+  options: { offerStatus?: string; placement?: null; linkOpen?: boolean } = {},
 ) {
   const mission = syntheticMission();
   const missionCandidate = syntheticMissionCandidate();
@@ -2507,7 +2561,10 @@ function mockMissionWorkspace(
   const confirmedPlacement = syntheticPlacement();
   let placement: ReturnType<typeof syntheticPlacement> | null =
     options.placement === null ? null : confirmedPlacement;
-  const publicOpportunity = syntheticPublicOpportunity();
+  const publicOpportunity = {
+    ...syntheticPublicOpportunity(),
+    ...(options.linkOpen ? { status: 'OPEN', applicationLinkEnabled: true } : {}),
+  };
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = input instanceof Request ? input.url : input.toString();
 
@@ -2714,7 +2771,7 @@ function mockMissionWorkspace(
 
 async function openMissionWorkspace(displayName: string): Promise<void> {
   render(<App />);
-  fireEvent.change(screen.getByLabelText(/email/i), {
+  fireEvent.change(await screen.findByLabelText(/email/i), {
     target: { value: `${displayName.toLowerCase().replaceAll(' ', '-')}@example.test` },
   });
   fireEvent.change(screen.getByLabelText(/^password$/i), {

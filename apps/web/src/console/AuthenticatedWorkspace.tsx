@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import type { AuthenticatedUser } from '@hire-me/contracts';
 
@@ -25,9 +25,12 @@ import {
 } from '../navigation/record-deep-links.js';
 import { encodeConsoleHistoryState } from './console-state.js';
 import { AppShell } from '../ui/shell/AppShell.js';
+import { StaffDock } from '../ui/shell/StaffDock.js';
 import { PageShell, PageState } from '../ui/PageSystem.js';
-import { InternalHome } from '../ui/shell/InternalHome.js';
-import { formatUnreadBadge } from '../messages/index.js';
+import { ExecutiveDashboard } from '../ui/shell/ExecutiveDashboard.js';
+import { useNotificationSound } from '../ui/shell/notification-sound.js';
+import { formatUnreadBadge, useMessagingUnreadSummary } from '../messages/index.js';
+import { resolveMessagingAccess } from '../messages/messaging-access.js';
 import { RouteModuleBoundary } from '../navigation/RouteModuleBoundary.js';
 import {
   LazyAccountingPanel,
@@ -56,6 +59,11 @@ import {
   type TabId,
 } from './console-state.js';
 import { useConsole } from './ConsoleProvider.js';
+import {
+  adminSectionFromSearch,
+  adminSectionPath,
+  canAccessAdminSection,
+} from '../admin/admin-sections.js';
 
 type ApiState =
   | { status: 'loading' }
@@ -73,9 +81,8 @@ interface AuthenticatedWorkspaceProps {
   location: AppLocation;
   onLogout: () => void | Promise<void>;
   onRefreshUser: () => void | Promise<void>;
-  refreshUnread: () => void;
+  onRetryHealth: () => void;
   setLocation: Dispatch<SetStateAction<AppLocation>>;
-  unreadCount: number;
   user: AuthenticatedUser;
 }
 
@@ -109,9 +116,8 @@ export function AuthenticatedWorkspace({
   location,
   onLogout,
   onRefreshUser,
-  refreshUnread,
+  onRetryHealth,
   setLocation,
-  unreadCount,
   user,
 }: AuthenticatedWorkspaceProps) {
   const { t } = useI18n();
@@ -119,6 +125,17 @@ export function AuthenticatedWorkspace({
   const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [preserveTabFocus, setPreserveTabFocus] = useState(false);
+  const pendingAlert = useRef<{ search: string; onOpened: () => void } | null>(null);
+  const openSequence = useRef(0);
+  const sound = useNotificationSound(user.id);
+  const unread = useMessagingUnreadSummary({
+    accessToken,
+    enabled: permissions.includes('messages:view'),
+    principal: user.id + ' ' + permissions.join(' '),
+    onIncoming: sound.enabled ? sound.playIncoming : undefined,
+  });
+  const unreadCount = unread.count ?? 0;
+  const refreshUnread = unread.refresh;
   const route = location.route;
 
   useEffect(() => {
@@ -320,7 +337,10 @@ export function AuthenticatedWorkspace({
     [permissions, state],
   );
   const pendingLabel = pendingTab ? t(routeLabels[pendingTab.route]) : undefined;
-  const showConsoleTabs = workspaceTab(route) !== null;
+  const hasStaffDock = user.userType === 'INTERNAL';
+  const messagesInDock = hasStaffDock && resolveMessagingAccess(permissions).view;
+  const hasConsoleSurface = workspaceTab(route) !== null;
+  const showConsoleTabs = hasConsoleSurface && (visibleTabs.length > 1 || Boolean(pendingLabel));
   const recordIntent = useMemo(
     () => recordNavigationIntent(route, location.search),
     [location.search, route],
@@ -338,6 +358,10 @@ export function AuthenticatedWorkspace({
   }
 
   const canOpenRoute = canAccessInternalRoute(route, permissions);
+  const requestedAdminSection = route === 'admin' ? adminSectionFromSearch(location.search) : null;
+  const showTabSelection =
+    canOpenRoute &&
+    (!requestedAdminSection || canAccessAdminSection(requestedAdminSection, permissions));
   let routeContent: ReactNode;
   if (!canOpenRoute) {
     routeContent = (
@@ -350,7 +374,14 @@ export function AuthenticatedWorkspace({
   } else {
     switch (route) {
       case 'admin':
-        routeContent = <LazyAdminPanel accessToken={accessToken} permissions={[...permissions]} />;
+        routeContent = (
+          <LazyAdminPanel
+            accessToken={accessToken}
+            onNavigateSection={(section) => navigateToPath(adminSectionPath(section))}
+            permissions={[...permissions]}
+            section={adminSectionFromSearch(location.search)}
+          />
+        );
         break;
       case 'clients':
         routeContent = (
@@ -402,7 +433,17 @@ export function AuthenticatedWorkspace({
         routeContent = (
           <LazyTasksPanel
             accessToken={accessToken}
+            key={location.search}
+            inboxInShell
             initialTaskId={recordIntent.taskId}
+            initialCommentId={new URLSearchParams(location.search).get('comment')}
+            onInitialTaskOpened={() => {
+              const pending = pendingAlert.current;
+              if (pending?.search === location.search) {
+                pendingAlert.current = null;
+                pending.onOpened();
+              }
+            }}
             user={user}
           />
         );
@@ -467,7 +508,15 @@ export function AuthenticatedWorkspace({
         );
         break;
       default:
-        routeContent = <InternalHome user={user} />;
+        routeContent = (
+          <ExecutiveDashboard
+            key={JSON.stringify([...permissions].sort())}
+            accessToken={accessToken}
+            displayName={user.displayName}
+            permissions={permissions}
+            onNavigate={navigateToPath}
+          />
+        );
     }
   }
   if (canOpenRoute && isDeferredEnglishRoute(route))
@@ -477,7 +526,10 @@ export function AuthenticatedWorkspace({
     <AppShell
       apiState={apiState}
       currentRoute={route}
+      messagesInDock={messagesInDock}
       focusMainOnRouteChange={!preserveTabFocus}
+      consoleSurface
+      reserveConsoleSpace={hasConsoleSurface}
       consoleWorkspace={
         showConsoleTabs ? (
           <ConsoleTabBar
@@ -488,6 +540,7 @@ export function AuthenticatedWorkspace({
             onContinuePending={() => continuePending(false)}
             onReplacePending={() => continuePending(true)}
             pendingLabel={pendingLabel}
+            showSelection={showTabSelection}
             state={state}
             visibleTabs={visibleTabs}
             dirtyTabId={hasUnsavedChanges ? state.active : null}
@@ -496,6 +549,14 @@ export function AuthenticatedWorkspace({
       }
       notificationCenter={{
         accessToken,
+        sound,
+        includeMessages: false,
+        onOpenTaskAlert: (path, onOpened) => {
+          const target = new URL(path, window.location.origin);
+          target.searchParams.set('inboxOpen', String(++openSequence.current));
+          pendingAlert.current = { search: target.search, onOpened };
+          navigateToPath(target.pathname + target.search);
+        },
         messageUnreadCount: unreadCount,
         onNavigatePath: navigateToPath,
       }}
@@ -512,6 +573,22 @@ export function AuthenticatedWorkspace({
       onLogout={onLogout}
       onNavigate={navigate}
       onRefreshUser={onRefreshUser}
+      onRetryHealth={onRetryHealth}
+      staffTools={
+        hasStaffDock ? (
+          <StaffDock
+            key={user.id}
+            inFullInbox={route === 'messages'}
+            accessToken={accessToken}
+            sound={sound}
+            actorUserId={user.id}
+            onNavigate={navigateToPath}
+            permissions={user.permissions}
+            refreshUnread={refreshUnread}
+            unreadCount={unreadCount}
+          />
+        ) : undefined
+      }
       user={user}
     >
       {/*

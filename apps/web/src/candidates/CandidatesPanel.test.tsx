@@ -6,6 +6,7 @@ import type { AuthenticatedUser, CandidateDetail } from '@hire-me/contracts';
 
 import { App } from '../App.js';
 import { I18nProvider, useI18n, type Locale } from '../i18n/index.js';
+import { switchUiLanguage } from '../test/language-control.js';
 import { AppShell } from '../ui/shell/AppShell.js';
 import {
   asServerWouldReturn,
@@ -737,7 +738,7 @@ describe('Candidate localization in the running application', () => {
     const heading = await selectCandidate();
     const before = candidateCalls(calls).map((call) => `${call.method} ${call.url}`);
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    switchUiLanguage('en', 'fr');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Candidats' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Informations restreintes' })).toBeVisible();

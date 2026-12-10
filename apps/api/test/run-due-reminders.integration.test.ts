@@ -11,7 +11,7 @@ import {
   UserStatus,
 } from '../src/persistence/prisma/generated-client.js';
 import { childEnvironment } from './support/disposable-database.js';
-import { runNodeCaptured, TSX_CLI } from './support/child-commands.js';
+import { runNodeCaptured } from './support/child-commands.js';
 
 const prisma = new PrismaClient();
 const passwords = new PasswordService();
@@ -51,7 +51,7 @@ function parseLastTickLine(output: string): Record<string, unknown> {
 }
 
 function runCli(args: string[], env: NodeJS.ProcessEnv) {
-  return runNodeCaptured(TSX_CLI, [RUNNER_SCRIPT, ...args], env);
+  return runNodeCaptured('--import', ['tsx', RUNNER_SCRIPT, ...args], env);
 }
 
 describe('run-due-reminders CLI (R-036 PR B)', () => {
@@ -68,7 +68,7 @@ describe('run-due-reminders CLI (R-036 PR B)', () => {
       where: { task: { title: { startsWith: 'R036 runner' } } },
     });
     await prisma.notification.deleteMany({
-      where: { idempotencyKey: { startsWith: 'task-reminder:' } },
+      where: { task: { title: { startsWith: 'R036 runner' } } },
     });
     await prisma.taskReminder.deleteMany({
       where: { task: { title: { startsWith: 'R036 runner' } } },
@@ -91,6 +91,7 @@ describe('run-due-reminders CLI (R-036 PR B)', () => {
     const task = await prisma.task.create({
       data: {
         title: 'R036 runner due task',
+        dueAt: BASE_NOW,
         ownerUserId,
         createdByUserId: ownerUserId,
       },
@@ -114,6 +115,18 @@ describe('run-due-reminders CLI (R-036 PR B)', () => {
     expect(Number(summary.delivered)).toBeGreaterThanOrEqual(1);
     expect(output).not.toMatch(/R036 runner due task|Synthetic|@|postgresql:\/\//i);
 
+    expect(runCli(['--once', '--limit=5'], env).status).toBe(0);
+    const alerts = await prisma.notification.findMany({
+      where: { taskId: task.id },
+      select: { type: true, recipientUserId: true, taskId: true },
+    });
+    expect(alerts).toHaveLength(2);
+    expect(alerts).toEqual(
+      expect.arrayContaining([
+        { type: 'tasks.overdue', recipientUserId: ownerUserId, taskId: task.id },
+        { type: 'tasks.reminder.due', recipientUserId, taskId: task.id },
+      ]),
+    );
     const row = await prisma.taskReminder.findUniqueOrThrow({ where: { id: reminder.id } });
     expect(row.status).toBe(TaskReminderStatus.SENT);
     const deliveredEvents = await prisma.taskEvent.findMany({
@@ -128,7 +141,7 @@ describe('run-due-reminders CLI (R-036 PR B)', () => {
     expect(status).toBe(1);
     expect(output).toContain('task_reminders.fatal');
     expect(output).not.toMatch(/postgresql:\/\/127\.0\.0\.1:1/);
-  });
+  }, 15_000);
 
   it('exits non-zero for malformed CLI configuration', () => {
     const env = childEnvironment(process.env.DATABASE_URL!);

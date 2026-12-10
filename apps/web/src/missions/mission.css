@@ -118,6 +118,20 @@
   gap: var(--space-2);
 }
 
+.mission-publication {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface-subtle);
+  border-radius: var(--radius-medium);
+}
+
+.mission-publication__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
 .mission-actions--row {
   flex-wrap: wrap;
   min-width: max-content;
@@ -191,6 +205,21 @@
   padding: var(--space-2) var(--space-3);
   text-align: start;
   vertical-align: middle;
+}
+
+.mission-directory__table .mission-directory__text--active,
+.mission-pipeline-text[data-tone='success'] {
+  color: var(--color-success);
+}
+
+.mission-directory__table .mission-directory__text--paused,
+.mission-pipeline-text[data-tone='warning'] {
+  color: var(--color-warning);
+}
+
+.mission-directory__table .mission-directory__text--urgent,
+.mission-pipeline-text[data-tone='danger'] {
+  color: var(--color-danger);
 }
 
 .mission-directory__table thead th {
@@ -562,6 +591,22 @@
   margin: 0;
 }
 
+.mission-detail__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+}
+
+.mission-detail__facts dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-1);
+}
+
+.mission-detail__facts dd {
+  margin: 0;
+}
+
 .mission-section {
   border-block-start: var(--border-width) solid var(--color-border);
   container: mission-section / inline-size;
@@ -764,6 +809,14 @@
   vertical-align: middle;
 }
 
+.mission-interviews {
+  container: mission-section / inline-size;
+}
+
+.mission-interviews-table tbody td {
+  overflow-wrap: anywhere;
+}
+
 .mission-pipeline__select {
   background: transparent;
   border: 0;
@@ -782,7 +835,7 @@
 }
 
 @container mission-section (max-width: 46rem) {
-  .mission-pipeline-table thead {
+  :is(.mission-pipeline-table, .mission-interviews-table) thead {
     block-size: 1px;
     clip-path: inset(50%);
     inline-size: 1px;
@@ -799,11 +852,17 @@
     display: block;
   }
 
+  .mission-interviews-table,
+  .mission-interviews-table :is(tbody, tr, th, td) {
+    display: block;
+    min-inline-size: 0;
+  }
+
   .mission-pipeline-table tbody {
     border-block-start: var(--border-width) solid var(--color-border);
   }
 
-  .mission-pipeline-table tbody tr {
+  :is(.mission-pipeline-table, .mission-interviews-table) tbody tr {
     border-block-end: var(--border-width) solid var(--color-border);
     display: grid;
     gap: var(--space-2) var(--space-4);
@@ -811,17 +870,17 @@
     padding: var(--space-3);
   }
 
-  .mission-pipeline-table tbody th {
+  :is(.mission-pipeline-table, .mission-interviews-table) tbody th,
+  .mission-interviews-table__actions {
     grid-column: 1 / -1;
   }
 
-  .mission-pipeline-table th,
-  .mission-pipeline-table td {
+  :is(.mission-pipeline-table, .mission-interviews-table) :is(th, td) {
     border: 0;
     padding: 0;
   }
 
-  .mission-pipeline-table td::before {
+  :is(.mission-pipeline-table, .mission-interviews-table) td[data-label]::before {
     color: var(--color-text-secondary);
     content: attr(data-label);
     display: block;
@@ -831,6 +890,12 @@
 
   .mission-pipeline-table .mission-pipeline__actions {
     display: none;
+  }
+}
+
+@media (max-width: 48rem) {
+  .mission-interviews-table .ui-button {
+    min-block-size: var(--hit-target-min);
   }
 }
 

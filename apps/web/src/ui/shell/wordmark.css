@@ -1,0 +1,21 @@
+.hireme-wordmark {
+  color: var(--color-wordmark);
+  flex: none;
+  font-size: var(--font-size-5);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: calc(var(--letter-spacing-label) * -1);
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+}
+
+.hireme-wordmark > span {
+  color: var(--color-focus);
+}
+
+.hireme-wordmark[data-size='sign-in'] {
+  font-size: clamp(var(--font-size-6), 3vw, var(--font-size-7));
+}
+
+.hireme-wordmark[data-size='small'] {
+  font-size: var(--font-size-3);
+}

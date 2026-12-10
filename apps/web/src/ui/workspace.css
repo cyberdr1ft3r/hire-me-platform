@@ -47,10 +47,10 @@
 .ui-workspace__pane-body {
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--workspace-pane-inset, var(--space-4));
   min-height: 0;
   min-width: 0;
-  padding: var(--space-4);
+  padding: var(--workspace-pane-inset, var(--space-4));
 }
 
 /* One pane at a time: the hidden pane is not rendered visually or to AT. */
@@ -68,7 +68,7 @@
   display: grid;
   flex: 0 0 auto;
   gap: var(--space-3);
-  padding: var(--space-4);
+  padding: var(--workspace-pane-inset, var(--space-4));
 }
 
 .ui-workspace__toolbar-row,

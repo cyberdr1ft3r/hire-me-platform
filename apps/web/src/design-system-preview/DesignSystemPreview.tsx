@@ -70,7 +70,7 @@ export function DesignSystemPreview() {
         <div className="preview-section__heading">
           <p className="preview-kicker">01 · Foundations</p>
           <h2>Neutral first, brand with intent</h2>
-          <p>The teal accent guides action and focus; it does not tint every module.</p>
+          <p>The forest-green accent guides action and focus; it does not tint every module.</p>
         </div>
         <div className="preview-swatches">
           {colors.map(([label, token]) => (

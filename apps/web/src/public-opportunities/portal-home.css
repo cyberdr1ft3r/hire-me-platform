@@ -1,0 +1,90 @@
+/* Signed-in surfaces are intentionally lighter than the staff console. */
+.public-site[data-portal-workspace='true'] .public-site__main {
+  background-image: var(--brand-canvas-pattern);
+  padding-block: var(--space-4) var(--space-8);
+}
+
+.portal-home {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.portal-home__hero,
+.portal-home__panel {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-large);
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-home__hero {
+  background-color: var(--color-brand-subtle);
+  background-image: var(--brand-canvas-pattern);
+}
+.portal-home__hero h1 {
+  margin: var(--space-1) 0;
+}
+.portal-home__hero .portal-home__eyebrow {
+  margin: 0;
+  color: var(--color-brand);
+  font-size: var(--font-size-2);
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.portal-home__hero .portal-home__intro {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+}
+.portal-home__hint {
+  color: var(--color-text-secondary);
+}
+.portal-home__metadata,
+.portal-home__actions,
+.portal-home__switcher {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+}
+.portal-home__metadata {
+  font-size: var(--font-size-3);
+  color: var(--color-text-secondary);
+}
+.portal-home__badge {
+  background: var(--color-brand-subtle);
+  color: var(--color-brand);
+  border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-3);
+  font-weight: var(--font-weight-semibold);
+}
+.portal-home__switcher {
+  gap: var(--space-1);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-medium);
+  padding: var(--space-1);
+  justify-self: start;
+}
+.portal-home__switcher button[aria-pressed='true'] {
+  background: var(--color-brand-subtle);
+  color: var(--color-brand);
+  border-color: var(--color-brand-subtle-hover);
+}
+.portal-home__switcher button {
+  min-block-size: var(--hit-target-min);
+  white-space: normal;
+  text-align: start;
+}
+.portal-home__button-link {
+  min-block-size: var(--hit-target-min);
+  text-decoration: none;
+  white-space: normal;
+}
+.portal-home__button-link.ui-button--primary,
+.portal-home__button-link.ui-button--primary:hover {
+  color: var(--color-text-inverse);
+}

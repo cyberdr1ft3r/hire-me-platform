@@ -51,8 +51,8 @@ function mockApi(loginResponse: () => Promise<Response>) {
   return { loginCalls: () => loginCalls };
 }
 
-function fillCredentials() {
-  fireEvent.change(screen.getByLabelText('Email'), {
+async function fillCredentials() {
+  fireEvent.change(await screen.findByLabelText('Email'), {
     target: { value: 'login@example.test' },
   });
   fireEvent.change(screen.getByLabelText('Password'), {
@@ -76,10 +76,14 @@ describe('Login Page v2', () => {
     mockApi(() => Promise.resolve(json(authResponse())));
     render(<App />);
 
-    fillCredentials();
+    await fillCredentials();
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
 
-    expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+    expect(screen.getByText('Welcome, Login Tester')).toBeVisible();
+    const agenda = screen.getByRole('region', { name: 'Your agenda' });
+    expect(agenda.querySelector('a[href="/agenda"]')).not.toBeNull();
+    expect(screen.queryByRole('region', { name: 'Shortcuts' })).not.toBeInTheDocument();
     expect(screen.getByLabelText('Account and session')).toBeVisible();
   });
 
@@ -87,7 +91,7 @@ describe('Login Page v2', () => {
     mockApi(() => Promise.resolve(json({ error: { code: 'AUTHENTICATION_FAILED' } }, 401)));
     render(<App />);
 
-    fillCredentials();
+    await fillCredentials();
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Sign-in unsuccessful');
@@ -101,7 +105,7 @@ describe('Login Page v2', () => {
     mockApi(() => Promise.reject(new TypeError('synthetic network detail')));
     render(<App />);
 
-    fillCredentials();
+    await fillCredentials();
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -118,7 +122,7 @@ describe('Login Page v2', () => {
     const api = mockApi(() => pendingLogin);
     render(<App />);
 
-    fillCredentials();
+    await fillCredentials();
     const form = screen.getByRole('form', { name: 'Login' });
     fireEvent.submit(form);
     fireEvent.submit(form);
@@ -129,7 +133,7 @@ describe('Login Page v2', () => {
     expect(api.loginCalls()).toBe(1);
 
     resolveLogin(json(authResponse()));
-    expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   });
 
   it('reveals and hides the password through an accessible non-submit control', async () => {
@@ -137,7 +141,7 @@ describe('Login Page v2', () => {
     render(<App />);
     await screen.findByText('Service available');
 
-    const password = screen.getByLabelText('Password');
+    const password = await screen.findByLabelText('Password');
     const toggle = screen.getByRole('button', { name: 'Show password' });
     expect(password).toHaveAttribute('type', 'password');
     expect(toggle).toHaveAttribute('type', 'button');
@@ -158,14 +162,14 @@ describe('Login Page v2', () => {
     const api = mockApi(() => Promise.resolve(json(authResponse())));
     render(<App />);
 
-    fillCredentials();
-    const password = screen.getByLabelText('Password');
+    await fillCredentials();
+    const password = await screen.findByLabelText('Password');
     password.focus();
     expect(password).toHaveFocus();
     fireEvent.submit(screen.getByRole('form', { name: 'Login' }));
 
     await waitFor(() => expect(api.loginCalls()).toBe(1));
-    expect(await screen.findByRole('heading', { name: 'Overview', level: 1 })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
   });
 
   it('switches the complete login experience between English and French', async () => {
@@ -175,7 +179,8 @@ describe('Login Page v2', () => {
     expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     expect(await screen.findByText('Service available')).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Language' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Français' }));
 
     expect(screen.getByRole('heading', { name: 'Ravi de vous revoir' })).toBeVisible();
     expect(screen.getByLabelText('Adresse e-mail')).toBeVisible();

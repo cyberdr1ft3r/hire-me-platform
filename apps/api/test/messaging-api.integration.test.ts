@@ -129,6 +129,7 @@ type ConversationBody = {
   activeMemberCount: number;
 };
 type MessageBody = {
+  createdAt: string;
   id: string;
   sequence: number;
   body: string | null;
@@ -319,10 +320,8 @@ describe('messaging API (Issue #179)', { timeout: 120_000 }, () => {
         const third = await createUser('third');
         const groupId = await createGroup(owner, [peer.id, third.id]);
         const message = await sendOk(owner, groupId);
-        const external = await createActor(`external-${userType}`, {
-          userType,
-          role: RoleName.EMPLOYEE,
-        });
+        const external = await createActor(`external-${userType}`, { role: RoleName.EMPLOYEE });
+        await prisma.user.update({ where: { id: external.id }, data: { userType } });
         const before = {
           conversations: await prisma.conversation.count(),
           members: await prisma.conversationMember.count(),
@@ -357,8 +356,8 @@ describe('messaging API (Issue #179)', { timeout: 120_000 }, () => {
           const result = await api(external, method, path, body);
           expect({ path, status: result.status, code: code(result) }).toEqual({
             path,
-            status: 403,
-            code: 'MESSAGING_ACTOR_NOT_ELIGIBLE',
+            status: 401,
+            code: 'AUTHENTICATION_FAILED',
           });
         }
         expect({
@@ -1337,6 +1336,33 @@ describe('messaging API (Issue #179)', { timeout: 120_000 }, () => {
         unreadConversationCount: 1,
       });
       expect((await api(first, 'GET', `/conversations/${directId}`)).status).toBe(200);
+    });
+
+    it('returns only incoming message identity for eligible members, even after an actual read', async () => {
+      const first = await createActor('arrival-sender');
+      const second = await createActor('arrival-recipient');
+      const outsider = await createActor('arrival-outsider');
+      const directId = await openDirect(first, second.id);
+      const message = await sendOk(first, directId, 'Synthetic incoming message');
+      const route = '/unread-summary?arrival=1';
+      const incoming = { id: message.id, createdAt: message.createdAt };
+      expect((await api(first, 'GET', route)).body.latestIncoming).toBeNull();
+      expect((await api(outsider, 'GET', route)).body.latestIncoming).toBeNull();
+      expect((await api(second, 'GET', route)).body).toEqual({
+        unreadConversationCount: 1,
+        latestIncoming: incoming,
+      });
+      await api(second, 'POST', `/conversations/${directId}/read`, {
+        upToSequence: message.sequence,
+      });
+      expect((await api(second, 'GET', route)).body).toEqual({
+        unreadConversationCount: 0,
+        latestIncoming: incoming,
+      });
+      await sendOk(second, directId, 'Synthetic outgoing reply');
+      expect((await api(second, 'GET', route)).body.latestIncoming).toEqual(incoming);
+      await hide(second, directId);
+      expect((await api(second, 'GET', route)).body.latestIncoming).toBeNull();
     });
 
     it('refuses GROUP hide without side effects', async () => {

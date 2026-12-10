@@ -95,6 +95,64 @@ describe('AppShell', () => {
     expect(surface?.parentElement).toHaveClass('app-shell__content');
   });
 
+  it.each([false, true])(
+    'reserves an empty console row only at desktop width (mobile=%s)',
+    (mobile) => {
+      mockMobileNavigation(mobile);
+      const { container } = render(
+        <I18nProvider initialLocale="en">
+          <AppShell
+            apiState={{ status: 'ready', message: 'Synthetic API is healthy' }}
+            consoleSurface
+            currentRoute="home"
+            onLogout={() => undefined}
+            onNavigate={() => undefined}
+            onRefreshUser={() => undefined}
+            user={syntheticUser}
+          >
+            <h1>Overview content</h1>
+          </AppShell>
+        </I18nProvider>,
+      );
+      const row = container.querySelector('.app-shell__console-workspace');
+      if (mobile) expect(row).toBeNull();
+      else {
+        expect(row).toHaveAttribute('aria-hidden', 'true');
+        expect(row).toBeEmptyDOMElement();
+      }
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([false, true])(
+    'keeps floating staff tools separate from the workspace strip (mobile=%s)',
+    (mobile) => {
+      mockMobileNavigation(mobile);
+      const { container } = render(
+        <I18nProvider initialLocale="en">
+          <AppShell
+            apiState={{ status: 'ready', message: 'Synthetic success' }}
+            currentRoute="home"
+            consoleSurface
+            staffTools={<button type="button">Synthetic staff tool</button>}
+            onLogout={() => undefined}
+            onNavigate={() => undefined}
+            onRefreshUser={() => undefined}
+            user={syntheticUser}
+          >
+            <h1>Overview content</h1>
+          </AppShell>
+        </I18nProvider>,
+      );
+      const row = container.querySelector('.app-shell__console-workspace');
+      const main = screen.getByRole('main');
+      const tool = screen.getByRole('button', { name: 'Synthetic staff tool' });
+      expect(row?.contains(tool)).not.toBe(true);
+      expect(main.contains(tool)).toBe(false);
+      expect(main.compareDocumentPosition(tool)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
+
   it('keeps the desktop shell compact and the More menu outside the tab-strip scrollport', () => {
     const shellCss = readFileSync(path.resolve('src/ui/shell/app-shell.css'), 'utf8');
 
@@ -124,17 +182,45 @@ describe('AppShell', () => {
         </AppShell>
       </I18nProvider>,
     );
-    const more = screen.getByRole('button', { name: 'More' });
+    const more = screen.getByRole('button', { name: 'More workspaces' });
     expect(screen.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/tasks');
     expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
     fireEvent.click(more);
     expect(screen.getByText('Documents')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', '/admin');
+    expect(screen.queryByRole('heading', { name: 'Administration' })).not.toBeInTheDocument();
     fireEvent.keyDown(more, { key: 'Escape' });
     expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
     await waitFor(() => expect(more).toHaveFocus());
   });
+
+  it.each([false, true])(
+    'keeps Messages reachable without a dock and removes it with one (mobile=%s)',
+    (mobile) => {
+      mockMobileNavigation(mobile);
+      const shell = (messagesInDock: boolean) => (
+        <I18nProvider initialLocale="en">
+          <AppShell
+            apiState={{ status: 'ready', message: 'Synthetic API is healthy' }}
+            currentRoute="home"
+            messagesInDock={messagesInDock}
+            onLogout={() => undefined}
+            onNavigate={() => undefined}
+            onRefreshUser={() => undefined}
+            user={{ ...syntheticUser, permissions: ['messages:view'] }}
+          >
+            <h1>Overview content</h1>
+          </AppShell>
+        </I18nProvider>
+      );
+      const { rerender } = render(shell(false));
+      if (mobile) fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+      expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute('href', '/messages');
+      rerender(shell(true));
+      expect(screen.queryByRole('link', { name: 'Messages' })).not.toBeInTheDocument();
+    },
+  );
 
   it('keeps modified links native and closes the account popover with Escape', () => {
     mockMobileNavigation(false);
@@ -148,6 +234,21 @@ describe('AppShell', () => {
     expect(screen.getByRole('button', { name: 'Sign out' })).not.toBeVisible();
   });
 
+  it('keeps the staff account available by keyboard in the mobile header', () => {
+    mockMobileNavigation(true);
+    render(<ShellHarness />);
+
+    const account = screen.getByLabelText('Account and session');
+    expect(account).toHaveTextContent('SO');
+    fireEvent.click(account);
+    const signOut = screen.getByRole('button', { name: 'Sign out' });
+    expect(signOut).toBeVisible();
+    signOut.focus();
+    fireEvent.keyDown(signOut, { key: 'Escape' });
+    expect(account).toHaveFocus();
+    expect(signOut).not.toBeVisible();
+  });
+
   it('renders permission-aware semantic navigation and an active destination', () => {
     mockMobileNavigation(false);
     render(<ShellHarness />);
@@ -156,7 +257,7 @@ describe('AppShell', () => {
     expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Tasks' })).toBeVisible();
     expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
-    expect(screen.getByText('API healthy')).toBeVisible();
+    expect(screen.queryByText('API healthy')).not.toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('Account and session'));
     expect(screen.getByText('operator@example.test')).toBeVisible();
   });
@@ -205,26 +306,68 @@ describe('AppShell', () => {
     expect(screen.queryByRole('link', { name: /Messages/ })).not.toBeInTheDocument();
   });
 
-  it('does not advertise unavailable global search and presents the application as context', () => {
+  it('keeps the top bar focused on the wordmark and available tools', () => {
     mockMobileNavigation(false);
     render(<ShellHarness />);
 
     expect(screen.queryByRole('search')).not.toBeInTheDocument();
     expect(screen.queryByText('Search HireMe…')).not.toBeInTheDocument();
-    const applicationContext = screen.getByLabelText('Current application');
-    expect(applicationContext).toHaveClass('app-shell__application-context');
-    expect(applicationContext).toHaveTextContent('Recruitment');
-    expect(applicationContext).not.toBeInstanceOf(HTMLButtonElement);
-    expect(applicationContext).not.toHaveAttribute('aria-haspopup');
+    expect(screen.getByRole('banner')).toHaveTextContent('HireMe');
+    expect(screen.queryByLabelText('Current application')).not.toBeInTheDocument();
 
     const shellCss = readFileSync(path.resolve('src/ui/shell/app-shell.css'), 'utf8');
     expect(shellCss).toMatch(
-      /\.app-shell__application-context\s*\{[^}]*display:\s*inline-flex;[^}]*color:\s*var\(--color-text-secondary\);/s,
-    );
-    expect(shellCss).not.toMatch(/\.app-shell__application-context\s*\{[^}]*background:/s);
-    expect(shellCss).toMatch(
       /\.app-shell__utility-bar\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+auto;/s,
     );
+  });
+
+  it('explains connection failures without a redundant technical badge', () => {
+    mockMobileNavigation(false);
+    const retry = vi.fn();
+    const app = (currentRoute: InternalRoute) => (
+      <I18nProvider initialLocale="en">
+        <AppShell
+          apiState={{ status: 'error', message: 'Synthetic failure' }}
+          currentRoute={currentRoute}
+          onLogout={() => undefined}
+          onNavigate={() => undefined}
+          onRefreshUser={() => undefined}
+          onRetryHealth={retry}
+          user={{ ...syntheticUser, permissions: ['users:view'] }}
+        >
+          <h1>Workspace</h1>
+        </AppShell>
+      </I18nProvider>
+    );
+    const { rerender } = render(app('home'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Some pages may not load');
+    expect(screen.queryByText('API unavailable')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+    rerender(app('admin'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Some pages may not load');
+    expect(screen.queryByText('API unavailable')).not.toBeInTheDocument();
+  });
+
+  it('hides successful API diagnostics even on the Administration route', () => {
+    mockMobileNavigation(false);
+    render(
+      <I18nProvider initialLocale="en">
+        <AppShell
+          apiState={{ status: 'ready', message: 'Synthetic success' }}
+          currentRoute="admin"
+          onLogout={() => undefined}
+          onNavigate={() => undefined}
+          onRefreshUser={() => undefined}
+          user={{ ...syntheticUser, permissions: ['users:view'] }}
+        >
+          <h1>Administration</h1>
+        </AppShell>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Administration' })).toBeVisible();
+    expect(screen.queryByText('API healthy')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('provides a skip target', () => {
@@ -376,7 +519,7 @@ describe('AppShell single-destination domains and workspace layout', () => {
   it('navigates from More using the existing route and closes the menu', () => {
     mockMobileNavigation(false);
     render(<RoutedShell />);
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More workspaces' }));
     const admin = screen.getByRole('link', { name: 'Administration' });
     expect(admin).toHaveAttribute('href', '/admin');
     fireEvent.click(admin);

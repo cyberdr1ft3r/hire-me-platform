@@ -2255,6 +2255,7 @@ export class TasksService {
       id: task.id,
       title: task.title,
       description: task.description,
+      blockingReason: task.status === TaskStatus.BLOCKED ? task.blockingReason : null,
       status: task.status,
       priority: task.priority,
       startAt: task.startAt?.toISOString() ?? null,
@@ -2362,15 +2363,46 @@ export class TasksService {
   }
 
   private async toNotificationForActor(notification: NotificationRecord, actorUserId: string) {
-    const taskVisible = notification.taskId
-      ? await this.canViewTask(notification.taskId, actorUserId)
-      : false;
+    const task = notification.taskId
+      ? await this.prisma.task.findFirst({
+          where: {
+            id: notification.taskId,
+            ...this.visibleTaskWhere(actorUserId, await this.resolveAccess(actorUserId)),
+          },
+          select: {
+            title: true,
+            dueAt: true,
+            owner: { select: { id: true, displayName: true } },
+            mentions: {
+              where: {
+                notificationId: notification.id,
+                mentionedUserId: actorUserId,
+                comment: { archivedAt: null },
+              },
+              select: {
+                commentId: true,
+                comment: { select: { author: { select: { id: true, displayName: true } } } },
+              },
+              take: 1,
+            },
+          },
+        })
+      : null;
+    const taskVisible = !!task;
+    const mention = task?.mentions[0];
+    const actor = [task?.owner, mention?.comment.author].find(
+      (person) => person && person.id === notification.actorUserId,
+    );
     const documentVisible =
       taskVisible && notification.documentId
         ? await this.documents.canViewDocumentReference(notification.documentId, actorUserId)
         : false;
     return {
       id: notification.id,
+      taskTitle: task?.title ?? null,
+      taskDueAt: task?.dueAt?.toISOString() ?? null,
+      actorDisplayName: actor?.displayName ?? null,
+      commentId: mention?.commentId ?? null,
       recipientUserId: notification.recipientUserId,
       actorUserId: notification.actorUserId,
       type: notification.type,

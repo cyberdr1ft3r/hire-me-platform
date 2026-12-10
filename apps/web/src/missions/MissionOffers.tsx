@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 
 import { useI18n } from '../i18n/index.js';
 import { parseSalaryAmount } from '../money/index.js';
-import { Button, Checkbox, StatusBadge, TextArea, TextField } from '../ui/index.js';
+import { Button, Checkbox, TextArea, TextField } from '../ui/index.js';
 import { SectionStatus, SummaryItem } from './MissionBits.js';
 import type { MissionAccess } from './mission-access.js';
 import { formValue, isBusinessDateInput, optionalFormValue } from './mission-form.js';
@@ -133,7 +133,9 @@ function OfferDetail({
     <div className="mission-group">
       <p className="mission-inline">
         <span>{t('missions.offers.current')}</span>
-        <StatusBadge tone={offerStatusTone(status)}>{t(offerStatusLabelKey(status))}</StatusBadge>
+        <span className="mission-pipeline-text" data-tone={offerStatusTone(status)}>
+          {t(offerStatusLabelKey(status))}
+        </span>
         <span className="mission-muted u-tabular">
           {t('missions.offers.version', {
             count: formatNumber(offer.versions.length),

@@ -314,6 +314,29 @@
   justify-content: space-between;
 }
 
+.task-column[data-status='OPEN'] h2 {
+  color: var(--color-text-secondary);
+}
+.task-column[data-status='IN_PROGRESS'] h2 {
+  color: var(--color-info);
+}
+.task-column[data-status='WAITING'] h2,
+.task-card__priority[data-priority='HIGH'] {
+  color: var(--color-warning);
+}
+.task-column[data-status='BLOCKED'] h2,
+.task-card__priority[data-priority='URGENT'] {
+  color: var(--color-danger);
+}
+.task-column[data-status='COMPLETED'] h2 {
+  color: var(--color-success);
+}
+
+.task-card__blocker {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .task-column h2 {
   font-size: var(--font-size-3);
 }

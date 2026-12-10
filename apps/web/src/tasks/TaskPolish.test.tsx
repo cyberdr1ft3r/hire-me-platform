@@ -36,9 +36,9 @@ describe('TaskCard people line', () => {
       'en',
       <TaskCard currentUserId={USER_ID} onSelect={vi.fn()} selected={false} task={taskSummary} />,
     );
-    expect(screen.getByText('Owner: you')).toBeVisible();
+    expect(screen.getByText('Owner and assignee: you')).toBeVisible();
     expect(screen.queryByText(/Task Operator/)).toBeNull();
-    expect(screen.getByText('Assigned to you')).toBeVisible();
+    expect(screen.queryByText('Assigned to you')).toBeNull();
   });
 
   it('keeps another owner’s name, in French too', () => {
@@ -51,7 +51,7 @@ describe('TaskCard people line', () => {
         task={taskSummary}
       />,
     );
-    expect(screen.getByText(/^Responsable\s:\sTask Operator$/)).toBeVisible();
+    expect(screen.getByText(/^Responsable et assignataire\s:\sTask Operator$/)).toBeVisible();
   });
 });
 

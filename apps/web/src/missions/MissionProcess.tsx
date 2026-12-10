@@ -3,7 +3,8 @@ import { useRef, useState, type FormEvent, type ReactNode, type RefObject } from
 
 import { useI18n } from '../i18n/index.js';
 import { useStackedMasterDetailReveal } from '../layout/index.js';
-import { Button, InlineMessage, Select, StatusBadge, TextField } from '../ui/index.js';
+import { Button, InlineMessage, Select, TextField } from '../ui/index.js';
+import { RecordFact } from '../ui/RecordFact.js';
 import type { MissionAccess } from './mission-access.js';
 import {
   canPresentInState,
@@ -87,9 +88,11 @@ export function MissionProcess({
         >
           {name}
         </h3>
-        <StatusBadge tone={processStateTone(process.state)}>
-          {t(processStateLabelKey(process.state))}
-        </StatusBadge>
+        <RecordFact>
+          <span className="mission-pipeline-text" data-tone={processStateTone(process.state)}>
+            {t(processStateLabelKey(process.state))}
+          </span>
+        </RecordFact>
         <Button onClick={model.onClose} size="compact" variant="quiet">
           {t('missions.process.close')}
         </Button>
