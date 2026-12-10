@@ -231,20 +231,6 @@ export function AppShell({
     setMoreOpen(false);
     window.setTimeout(() => moreRef.current?.querySelector('button')?.focus(), 0);
   }
-  const apiLabel =
-    apiState.status === 'loading'
-      ? t('shell.api.checking')
-      : apiState.status === 'ready'
-        ? t('shell.api.healthy')
-        : t('shell.api.unavailable');
-  const showDiagnostics =
-    currentRoute === 'admin' && availableItems.some((item) => item.route === 'admin');
-  const health = (
-    <div className="app-shell__health" data-api-status={apiState.status}>
-      <span aria-hidden="true" className="app-shell__health-dot" />
-      <span>{apiLabel}</span>
-    </div>
-  );
   const initials = (user.displayName.trim() || user.email)
     .split(/\s+/u)
     .slice(0, 2)
@@ -305,8 +291,8 @@ export function AppShell({
     <div
       className="app-shell"
       data-console-workspace={consoleSurface ? 'true' : undefined}
+      data-staff-tools={staffTools ? 'true' : undefined}
       data-density="internal-compact"
-      data-floating-tools={staffTools ? 'true' : undefined}
       data-layout={workspaceLayoutForRoute(currentRoute, mobile)}
     >
       <a className="app-shell__skip-link" href="#main-content">
@@ -497,7 +483,6 @@ export function AppShell({
             ) : null}
           </div>
         ) : null}
-        {showDiagnostics ? health : null}
         <main
           className="app-shell__main"
           id="main-content"

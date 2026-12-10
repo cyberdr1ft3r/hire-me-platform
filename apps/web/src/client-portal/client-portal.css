@@ -162,7 +162,7 @@
 
 .client-portal--dashboard .client-portal__organization {
   align-items: center;
-  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
 }
 .client-portal--dashboard .client-portal__directory,
 .client-portal--dashboard .client-portal__detail {
@@ -173,7 +173,7 @@
 }
 .client-portal--dashboard > .client-portal__publications {
   gap: var(--space-3);
-  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
 }
 .client-portal--dashboard > .client-portal__publications li {
   border: var(--border-width) solid var(--color-border);

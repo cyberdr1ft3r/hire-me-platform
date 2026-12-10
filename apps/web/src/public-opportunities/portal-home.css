@@ -1,7 +1,7 @@
 /* Signed-in surfaces are intentionally lighter than the staff console. */
 .public-site[data-portal-workspace='true'] .public-site__main {
   background-image: var(--brand-canvas-pattern);
-  padding-block-start: clamp(var(--space-4), 3vw, var(--space-8));
+  padding-block: var(--space-4) var(--space-8);
 }
 
 .portal-home {
@@ -15,7 +15,7 @@
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-large);
-  padding: clamp(var(--space-4), 3vw, var(--space-8));
+  padding: clamp(var(--space-3), 2vw, var(--space-5));
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }

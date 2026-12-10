@@ -3,6 +3,8 @@
   --layout-shell-topbar-height: 2.75rem;
   --staff-nav-row-size: var(--hit-target-min);
   --layout-content-max: 100%;
+  --workspace-page-gap: var(--space-4);
+  --workspace-frame-inset: var(--space-1);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-height: 100vh;
@@ -407,7 +409,9 @@
   flex: 0 0 auto;
   min-height: var(--control-height-compact);
   min-width: 0;
-  padding-inline: var(--space-3);
+  gap: var(--space-1);
+  padding-inline: max(var(--workspace-frame-inset), env(safe-area-inset-left))
+    max(var(--workspace-frame-inset), env(safe-area-inset-right));
   border-bottom: var(--border-width) solid var(--color-border);
 }
 .app-shell[data-console-workspace='true'] .app-shell__workspace {
@@ -428,6 +432,17 @@
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-large);
   background: var(--color-surface);
+}
+/* Compact the contents on desktop without scaling the frame, inputs, or tap targets. */
+@media (min-width: 56.3125rem) and (pointer: fine) {
+  .app-shell[data-console-workspace='true'] .app-shell__surface {
+    --font-size-4: 0.9375rem;
+    --font-size-5: 1.0625rem;
+    --font-size-6: 1.375rem;
+    --workspace-page-gap: var(--space-3);
+    --workspace-pane-inset: var(--space-3);
+    --workspace-toolbar-inset: var(--space-2);
+  }
 }
 .app-shell__surface > .admin-panel,
 .app-shell__surface > .legacy-english-content > .admin-panel {
@@ -663,8 +678,11 @@
     color: var(--color-brand-pressed);
   }
   .app-shell[data-console-workspace='true'] .app-shell__surface .ui-page-header {
-    gap: var(--space-4);
-    margin-bottom: var(--space-4);
+    gap: var(--space-3);
+    margin-bottom: var(--space-2);
+  }
+  .app-shell[data-console-workspace='true'] .app-shell__surface .ui-page-shell > .ui-page-header {
+    margin-bottom: 0;
   }
   .app-shell[data-console-workspace='true'] .app-shell__surface .ui-page-header h1 {
     font-size: var(--font-size-6);
@@ -687,6 +705,10 @@
   }
   .app-shell__console-workspace {
     height: var(--staff-nav-row-size);
+  }
+  .app-shell__console-workspace[aria-hidden='true'] {
+    min-height: 0;
+    height: var(--space-2);
   }
   .app-shell[data-console-workspace='true'] .app-shell__console-workspace {
     border-bottom-color: transparent;
@@ -868,27 +890,6 @@
   background: var(--color-danger-subtle);
   color: var(--color-text);
 }
-.app-shell__health {
-  padding: var(--space-2) var(--space-4);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-1);
-}
-.app-shell__health-dot {
-  background: var(--color-warning);
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
-}
-.app-shell__health[data-api-status='ready'] .app-shell__health-dot {
-  background: var(--color-success);
-}
-.app-shell__health[data-api-status='error'] .app-shell__health-dot {
-  background: var(--color-danger);
-}
 .app-shell__account-tools {
   display: flex;
   align-items: center;
@@ -1032,32 +1033,34 @@
     min-height: 0;
   }
 }
-/* A discrete page panel with space to see the canvas under its bottom edge. */
-@media (min-width: 56.3125rem) and (min-height: 36rem) {
-  .app-shell[data-console-workspace='true'][data-floating-tools='true'] .app-shell__workspace {
+/* Let the console surface reach the viewport edge with only a narrow frame. */
+@media (min-height: 36rem) {
+  .app-shell[data-console-workspace='true'] .app-shell__workspace {
     height: 100dvh;
   }
-  .app-shell[data-console-workspace='true'][data-floating-tools='true'] .app-shell__main {
+  .app-shell[data-console-workspace='true'] .app-shell__main {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    margin: var(--space-3) var(--space-5) calc(var(--space-4) + var(--space-3));
+    margin: var(--workspace-frame-inset)
+      max(var(--workspace-frame-inset), env(safe-area-inset-right))
+      max(var(--workspace-frame-inset), env(safe-area-inset-bottom))
+      max(var(--workspace-frame-inset), env(safe-area-inset-left));
     overflow-y: auto;
     overscroll-behavior-y: contain;
-    scroll-padding-block-end: var(--space-10);
+    scroll-padding-block: var(--space-3);
     border: var(--border-width) solid var(--color-border);
     border-radius: var(--radius-large);
     background: var(--color-surface);
     box-shadow: var(--shadow-workspace-panel);
   }
-  .app-shell[data-layout='flow'][data-console-workspace='true'][data-floating-tools='true']
-    .app-shell__content {
+  .app-shell[data-layout='flow'][data-console-workspace='true'] .app-shell__content {
     flex: 1 0 auto;
   }
-  .app-shell[data-console-workspace='true'][data-floating-tools='true'] .app-shell__surface {
+  .app-shell[data-console-workspace='true'] .app-shell__surface {
     margin: 0;
-    padding-block-end: var(--space-10);
+    padding-block-end: var(--space-3);
     border: 0;
     border-radius: 0;
   }
@@ -1307,4 +1310,20 @@
   .console-tabs__mobile-trigger {
     display: none;
   }
+}
+
+/* Reserve the dock's height at the end of the scroll, not outside the frame. */
+.app-shell[data-console-workspace='true'][data-staff-tools='true'] {
+  --workspace-dock-clearance: max(
+    var(--space-16),
+    calc(env(safe-area-inset-bottom) + var(--space-12))
+  );
+}
+
+.app-shell[data-console-workspace='true'][data-staff-tools='true'] .app-shell__main {
+  scroll-padding-block-end: var(--workspace-dock-clearance);
+}
+
+.app-shell[data-console-workspace='true'][data-staff-tools='true'] .app-shell__surface {
+  padding-block-end: var(--workspace-dock-clearance);
 }

@@ -21,7 +21,7 @@
   display: block;
   font-weight: var(--font-weight-semibold);
   min-height: var(--control-height-public);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   text-decoration: none;
 }
 
@@ -167,7 +167,54 @@
 
 .admin-workspace.ui-page-shell > .ui-page-header {
   margin-block-end: 0;
-  padding-block: var(--space-2);
+  padding-block: 0;
+}
+
+/* Use the desktop width before asking users to scroll through page chrome. */
+@media (min-width: 70rem) and (pointer: fine) {
+  .admin-workspace.ui-page-shell:has(> .admin-section-nav) {
+    align-items: end;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--space-2) var(--space-6);
+  }
+
+  .admin-workspace > .ui-page-header {
+    align-self: center;
+  }
+
+  .admin-workspace > .ui-page-header h1 {
+    margin: 0;
+  }
+
+  .admin-workspace > .ui-page-shell__content {
+    grid-column: 1 / -1;
+    border-block-start: var(--border-width) solid var(--color-border);
+    padding-block-start: var(--space-3);
+  }
+
+  .admin-workspace > .admin-section-nav {
+    border: 0;
+  }
+
+  .admin-section-nav a {
+    font-size: var(--font-size-3);
+    min-height: var(--control-height-standard);
+  }
+
+  .admin-users > .admin-users__heading > .admin-section__heading {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+  }
+}
+
+/* Desktop user management has its own visual scale; the shell and mobile stay unchanged. */
+@media (min-width: 56.3125rem) and (pointer: fine) {
+  .admin-workspace:has(.admin-users) {
+    zoom: 0.75;
+  }
 }
 
 .admin-users__activity-list {

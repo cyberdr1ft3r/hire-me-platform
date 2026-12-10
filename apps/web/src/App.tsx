@@ -294,14 +294,14 @@ function InternalAppRoutes() {
         </header>
 
         <div className="login-page__layout">
-          <section className="login-page__intro" aria-labelledby="page-title">
-            <p className="login-page__eyebrow">{t('auth.eyebrow')}</p>
-            <h1 id="page-title">{t('auth.title')}</h1>
-            <p>{t('auth.subtitle')}</p>
-          </section>
-
           <section className="login-card" aria-labelledby="login-heading">
-            <SignInBrandPanel />
+            <SignInBrandPanel>
+              <div className="sign-in-brand__intro">
+                <p>{t('auth.eyebrow')}</p>
+                <h1>{t('auth.title')}</h1>
+                <p>{t('auth.subtitle')}</p>
+              </div>
+            </SignInBrandPanel>
             <div className="login-card__heading">
               <p className="login-card__eyebrow">{t('auth.internalAccess')}</p>
               <h2 id="login-heading">{t('auth.heading')}</h2>

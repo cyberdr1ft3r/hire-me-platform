@@ -138,6 +138,7 @@ export function CandidatePortal({ pathname }: { pathname: string }) {
   return (
     <PublicSite
       plainHeader={mode === 'login'}
+      centeredAuth={mode === 'login'}
       workspaceHome={account ? '/candidate/applications' : undefined}
       showRolesLink={!account}
     >

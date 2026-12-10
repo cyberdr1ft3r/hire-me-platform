@@ -18,6 +18,7 @@ export function PublicSite({
   showRolesLink = true,
   showCandidateLink = false,
   plainHeader = false,
+  centeredAuth = false,
   workspaceHome,
 }: {
   children: ReactNode;
@@ -25,6 +26,7 @@ export function PublicSite({
   showRolesLink?: boolean;
   showCandidateLink?: boolean;
   plainHeader?: boolean;
+  centeredAuth?: boolean;
   workspaceHome?: '/client' | '/candidate/applications';
 }) {
   const { t } = useI18n();
@@ -33,6 +35,7 @@ export function PublicSite({
     <div
       className="public-site"
       data-density="public-spacious"
+      data-centered-auth={centeredAuth ? 'true' : undefined}
       data-portal-workspace={workspaceHome ? 'true' : undefined}
     >
       <a className="public-site__skip-link" href="#public-main">

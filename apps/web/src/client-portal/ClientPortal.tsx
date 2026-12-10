@@ -51,6 +51,7 @@ export function ClientPortal({ pathname }: { pathname: string }) {
     <PublicSite
       showRolesLink={false}
       plainHeader={!dashboard && mode === 'login'}
+      centeredAuth={!dashboard && mode === 'login'}
       workspaceHome={dashboard ? '/client' : undefined}
     >
       <section

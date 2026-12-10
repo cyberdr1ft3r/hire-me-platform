@@ -112,29 +112,33 @@ export function UserDetails({
             </dd>
           </div>
         </dl>
-        {canSendLink ? (
-          <Button variant="secondary" onClick={() => setAction({ kind: 'credentialLink' })}>
-            {t('admin.staffLinks.send')}
-          </Button>
-        ) : null}
-        {canManageStatus && user.status !== 'ARCHIVED' ? (
-          <div
-            className="admin-users__actions"
-            role="group"
-            aria-label={t('admin.users.actions.statusRegion')}
-          >
-            <Button
-              onClick={() => setAction({ kind: 'status', status: targetStatus })}
-              variant="secondary"
-            >
-              {t(statusActions[targetStatus])}
-            </Button>
-            <Button
-              onClick={() => setAction({ kind: 'status', status: 'ARCHIVED' })}
-              variant="quiet"
-            >
-              {t(statusActions.ARCHIVED)}
-            </Button>
+        {canSendLink || (canManageStatus && user.status !== 'ARCHIVED') ? (
+          <div className="admin-users__account-actions">
+            {canSendLink ? (
+              <Button variant="secondary" onClick={() => setAction({ kind: 'credentialLink' })}>
+                {t('admin.staffLinks.send')}
+              </Button>
+            ) : null}
+            {canManageStatus && user.status !== 'ARCHIVED' ? (
+              <div
+                className="admin-users__actions"
+                role="group"
+                aria-label={t('admin.users.actions.statusRegion')}
+              >
+                <Button
+                  onClick={() => setAction({ kind: 'status', status: targetStatus })}
+                  variant="secondary"
+                >
+                  {t(statusActions[targetStatus])}
+                </Button>
+                <Button
+                  onClick={() => setAction({ kind: 'status', status: 'ARCHIVED' })}
+                  variant="quiet"
+                >
+                  {t(statusActions.ARCHIVED)}
+                </Button>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </section>

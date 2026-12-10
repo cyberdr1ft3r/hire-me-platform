@@ -93,7 +93,7 @@
 
 .public-site__main {
   flex: 1 0 auto;
-  padding: var(--space-page-y) var(--space-page-x) var(--space-16);
+  padding: clamp(var(--space-4), 2.5vw, var(--space-8)) var(--space-page-x) var(--space-10);
 }
 
 /* The skip-link target is a landmark, not a control. */
@@ -115,7 +115,7 @@
 .public-intro {
   display: grid;
   gap: var(--space-3);
-  margin-bottom: var(--space-10);
+  margin-bottom: var(--space-6);
 }
 
 .public-intro__lead {

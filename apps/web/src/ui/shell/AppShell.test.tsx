@@ -124,6 +124,35 @@ describe('AppShell', () => {
     },
   );
 
+  it.each([false, true])(
+    'keeps floating staff tools separate from the workspace strip (mobile=%s)',
+    (mobile) => {
+      mockMobileNavigation(mobile);
+      const { container } = render(
+        <I18nProvider initialLocale="en">
+          <AppShell
+            apiState={{ status: 'ready', message: 'Synthetic success' }}
+            currentRoute="home"
+            consoleSurface
+            staffTools={<button type="button">Synthetic staff tool</button>}
+            onLogout={() => undefined}
+            onNavigate={() => undefined}
+            onRefreshUser={() => undefined}
+            user={syntheticUser}
+          >
+            <h1>Overview content</h1>
+          </AppShell>
+        </I18nProvider>,
+      );
+      const row = container.querySelector('.app-shell__console-workspace');
+      const main = screen.getByRole('main');
+      const tool = screen.getByRole('button', { name: 'Synthetic staff tool' });
+      expect(row?.contains(tool)).not.toBe(true);
+      expect(main.contains(tool)).toBe(false);
+      expect(main.compareDocumentPosition(tool)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
+
   it('keeps the desktop shell compact and the More menu outside the tab-strip scrollport', () => {
     const shellCss = readFileSync(path.resolve('src/ui/shell/app-shell.css'), 'utf8');
 
@@ -292,7 +321,7 @@ describe('AppShell', () => {
     );
   });
 
-  it('explains connection failures and limits technical status to Administration', () => {
+  it('explains connection failures without a redundant technical badge', () => {
     mockMobileNavigation(false);
     const retry = vi.fn();
     const app = (currentRoute: InternalRoute) => (
@@ -316,7 +345,29 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledOnce();
     rerender(app('admin'));
-    expect(screen.getByText('API unavailable')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Some pages may not load');
+    expect(screen.queryByText('API unavailable')).not.toBeInTheDocument();
+  });
+
+  it('hides successful API diagnostics even on the Administration route', () => {
+    mockMobileNavigation(false);
+    render(
+      <I18nProvider initialLocale="en">
+        <AppShell
+          apiState={{ status: 'ready', message: 'Synthetic success' }}
+          currentRoute="admin"
+          onLogout={() => undefined}
+          onNavigate={() => undefined}
+          onRefreshUser={() => undefined}
+          user={{ ...syntheticUser, permissions: ['users:view'] }}
+        >
+          <h1>Administration</h1>
+        </AppShell>
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Administration' })).toBeVisible();
+    expect(screen.queryByText('API healthy')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('provides a skip target', () => {
